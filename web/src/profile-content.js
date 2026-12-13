@@ -1,4 +1,5 @@
 import { types, families, dimensions } from "./data.js";
+import { stories, topics } from "./stories/index.js";
 
 // Egne, pædagogiske beskrivelser. Eksemplerne er invitationer til refleksion,
 // ikke individuelle vurderinger eller forudsigelser af elevens evner.
@@ -1176,6 +1177,9 @@ export function profileReadingGuide(code) {
     families[type.family].name,
     guide.tagline,
     "En profilguide til refleksion. Brug egne erfaringer til at vurdere, hvad du genkender. Profilen beskriver mulige præferencer, ikke evner eller en fast identitet.",
+    "TRE SITUATIONER FRA HVERDAGEN",
+    ...stories[code].map(({ title, quote, question }, i) =>
+      `${topics[i]} · ${title}\n»${quote}«\n${question}`),
     "KEND DIG SELV",
     ...guide.intro,
     `Det driver dig: ${guide.motivation}`,

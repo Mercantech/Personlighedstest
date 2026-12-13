@@ -56,7 +56,7 @@ export function DimensionFeedback({ record }) {
         {type && (
           <div className="feedback-figure">
             <img
-              src={`/illustrations/${type.code.toLowerCase()}.svg`}
+              src={`/illustrations/${type.code.toLowerCase()}.webp`}
               alt=""
               width="240"
               height="240"

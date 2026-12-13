@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { families, types } from "./data.js";
 import { download } from "./engine.js";
+import { ProfileStories } from "./ProfileStories.jsx";
 import {
   profileGuides,
   profilePreferences,
@@ -32,12 +33,6 @@ const chapters = [
   { id: "software", label: "I softwareprojekter", icon: Code2 },
   { id: "growth", label: "Din udvikling", icon: Sprout },
 ];
-const darkColors = {
-  analysts: "#654778",
-  diplomats: "#246347",
-  sentinels: "#246b7e",
-  explorers: "#755713",
-};
 
 function SectionHeading({ eyebrow, title, children }) {
   return (
@@ -367,7 +362,7 @@ function Guide({ code, embedded }) {
       style={{
         "--family": family.color,
         "--pale": family.pale,
-        "--profile-ink": darkColors[type.family],
+        "--profile-ink": family.ink,
       }}
     >
       {!embedded && (
@@ -397,7 +392,7 @@ function Guide({ code, embedded }) {
             {code}
           </span>
           <img
-            src={`/illustrations/${code.toLowerCase()}.svg`}
+            src={`/illustrations/${code.toLowerCase()}.webp`}
             alt={`${type.name} (${code})`}
             width="300"
             height="300"
@@ -416,6 +411,7 @@ function Guide({ code, embedded }) {
           <Download size={17} aria-hidden="true" /> Download profilguide
         </button>
       </div>
+      <ProfileStories code={code} />
       <div className="pg-reading-note">
         <Sparkles size={21} aria-hidden="true" />
         <p>
@@ -493,7 +489,7 @@ function Guide({ code, embedded }) {
               {related.map((item) => (
                 <a href={`#/typer/${item.code}`} key={item.code}>
                   <img
-                    src={`/illustrations/${item.code.toLowerCase()}.svg`}
+                    src={`/illustrations/${item.code.toLowerCase()}.webp`}
                     alt=""
                     width="75"
                     height="85"

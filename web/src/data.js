@@ -280,6 +280,7 @@ export function answeredPrefixCount(answers) {
 
 export const families = {
   analysts: {
+    ink: "#654778",
     name: "Analytikere",
     color: "#826296",
     pale: "#f1eaf5",
@@ -287,6 +288,7 @@ export const families = {
     icon: "Brain",
   },
   diplomats: {
+    ink: "#246347",
     name: "Diplomater",
     color: "#398f71",
     pale: "#e9f4ed",
@@ -294,6 +296,7 @@ export const families = {
     icon: "Sprout",
   },
   sentinels: {
+    ink: "#246b7e",
     name: "Vogtere",
     color: "#3d91a6",
     pale: "#eaf3f7",
@@ -301,6 +304,7 @@ export const families = {
     icon: "Layers",
   },
   explorers: {
+    ink: "#755713",
     name: "Udforskere",
     color: "#aa811f",
     pale: "#faf2dd",

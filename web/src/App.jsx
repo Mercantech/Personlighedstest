@@ -60,6 +60,7 @@ import "@fontsource/inter/latin-700.css";
 import "./styles.css";
 import { DimensionFeedback } from "./DimensionFeedback.jsx";
 import { Profile } from "./ProfileGuide.jsx";
+import { galleryRoute, ProfileStories, StoryGallery } from "./ProfileStories.jsx";
 import {
   beginLogin,
   getUserProfile,
@@ -216,7 +217,7 @@ function TypeFigure({ code, size = 200, className = "" }) {
       aria-hidden="true"
     >
       <img
-        src={`/illustrations/${code.toLowerCase()}.svg`}
+        src={`/illustrations/${code.toLowerCase()}.webp`}
         alt=""
         width={size}
         height={size}
@@ -283,7 +284,9 @@ function useRoute() {
   useEffect(() => {
     const handler = () => {
       set(location.hash.slice(1) || "/");
-      window.scrollTo(0, 0);
+      if (!document.activeElement?.closest(".story-gallery .story-choices")) {
+        window.scrollTo(0, 0);
+      }
     };
     window.addEventListener("hashchange", handler);
     return () => window.removeEventListener("hashchange", handler);
@@ -622,7 +625,9 @@ function Samspil() {
           />
         )}
         {route === "/typer" && <Types />}
-        {route.startsWith("/typer/") && (
+        {route === galleryRoute || route.startsWith(galleryRoute + "/") ? (
+          <StoryGallery route={route} />
+        ) : route.startsWith("/typer/") && (
           <Profile key={route} code={route.split("/")[2]} />
         )}
         {route === "/resultat" && (
@@ -885,6 +890,9 @@ function Home({ draft, user, hasProfile, onOpen }) {
                 Se din nuværende profil <ArrowRight size={16} />
               </a>
             )}
+            <a href={"#" + galleryRoute} className="story-link">
+              Se de 16 typer i hverdagen <ArrowRight size={16} aria-hidden="true" />
+            </a>
           </div>
         </div>
         <div className="steps">
@@ -1258,9 +1266,14 @@ function Types() {
           Udforsk profilerne. Genkend en styrke, bliv nysgerrig på en forskel,
           <br className="desktop-break" /> og tag samtalen med ind i dit team.
         </p>
-        <a href="#/test" className="button types-test-link">
-          Find din personlighedstype <ArrowRight size={18} />
-        </a>
+        <div className="actions">
+          <a href="#/test" className="button types-test-link">
+            Find din personlighedstype <ArrowRight size={18} />
+          </a>
+          <a href={"#" + galleryRoute} className="button secondary">
+            Se typerne i hverdagen <BookOpen size={18} aria-hidden="true" />
+          </a>
+        </div>
       </div>
       <div className="filters" aria-label="Filtrér typer">
         {[
@@ -1300,7 +1313,7 @@ function Types() {
                   >
                     <div className="type-art">
                       <img
-                        src={`/illustrations/${t.code.toLowerCase()}.svg`}
+                        src={`/illustrations/${t.code.toLowerCase()}.webp`}
                         alt={`${t.name} (${t.code}) – illustreret personlighedstype`}
                         width="300"
                         height="300"
@@ -1611,7 +1624,7 @@ function MidProfile({ code }) {
               >
                 <div className="mid-neighbor-art">
                   <img
-                    src={`/illustrations/${neighbor.toLowerCase()}.svg`}
+                    src={`/illustrations/${neighbor.toLowerCase()}.webp`}
                     alt={`${t?.name || neighbor} – illustreret personlighedstype`}
                     width={160}
                     height={160}
@@ -1634,6 +1647,7 @@ function MidProfile({ code }) {
         )}
       </div>
 
+      <ProfileStories key={code} code={code} />
       <div className="mid-guide">
         <Lightbulb size={28} />
         <div>

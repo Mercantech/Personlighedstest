@@ -85,6 +85,7 @@ test("eleven kan gennemføre kort test (30), se resultat, gemme og genindlæse",
     screen.getByRole("heading", { name: "Dine fem dimensioner" }),
   ).toBeTruthy();
   expect(screen.getByText(/Baseret på 30 udsagn/)).toBeTruthy();
+  expect(screen.getByText("Først hen til keglen")).toBeTruthy();
   await user.click(
     screen.getByRole("button", { name: "Føj til lokal samling" }),
   );
@@ -130,6 +131,21 @@ test("galleri viser alle 16 lokale figurer, filtrerer og åbner softwarebeskrive
   expect(
     screen.getByRole("heading", { name: "Giv hinanden bedre betingelser" }),
   ).toBeTruthy();
+});
+
+test("galleriet bevarer emnet på tværs af typer og kan åbne en bestemt fortælling", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState({}, "", "/#/typer/hverdag/INTJ/2");
+  await mount();
+  const heading = name => screen.findByRole("heading", { name });
+  expect(await heading("To hold, ét lokale")).toBeTruthy();
+  await user.click(screen.getByRole("link", { name: "Næste fortæller" }));
+  expect(await heading("Har vi begge fået den sidste billet?")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Under pres" }));
+  expect(await heading("Tyve minutter til én fejl")).toBeTruthy();
+  expect(location.hash).toBe("#/typer/hverdag/INTP/3");
+  await user.click(screen.getByRole("link", { name: "Læs hele profilen" }));
+  expect(await heading("Logiker")).toBeTruthy();
 });
 
 test("filimport er atomisk, deduplikerer, og gruppebyggeren medtager alle elever", async () => {
@@ -292,6 +308,16 @@ test("X-profil viser midter-hero med nabotyper og figurer", async () => {
     screen.getByRole("heading", { name: /Din profil rummer/ }),
   ).toBeTruthy();
   expect(screen.getByText(/PROFILER DU STÅR MELLEM/i)).toBeTruthy();
+  const user = userEvent.setup();
+  const narrator = screen.getByRole("combobox", { name: "Vælg fortæller" });
+  expect(narrator.value).toBe("");
+  expect(Array.from(narrator.options, option => option.value)).toEqual(["", "ESFJ", "ISFJ"]);
+  await user.selectOptions(narrator, "ISFJ");
+  await user.click(screen.getByRole("button", { name: "Under pres" }));
+  expect(screen.getByText("Vi går snart i luften")).toBeTruthy();
+  await user.selectOptions(narrator, "ESFJ");
+  expect(screen.getByText("Sol eller måne på plakaten?")).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("samarbejde-v1")).result.code).toBe("XSFJ");
   expect(screen.getByRole("link", { name: /Konsul/ })).toBeTruthy();
   expect(screen.getByRole("link", { name: /Beskytter/ })).toBeTruthy();
   expect(

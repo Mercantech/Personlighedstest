@@ -1,11 +1,40 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { stories, storyImage, topics } from "../src/stories/index.js";
 import { types } from "../src/data.js";
 import {
   profileGuides,
   profilePreferences,
   profileReadingGuide,
 } from "../src/profile-content.js";
+
+test("hver type har tre forskellige illustrerede fortællinger i profil og download", () => {
+  const hashes = new Set();
+  const quotes = new Set();
+  assert.deepEqual(Object.keys(stories), types.map(t => t.code));
+  assert.equal(topics.length, 3);
+  for (const { code } of types) {
+    const text = profileReadingGuide(code);
+    assert.equal(stories[code].length, topics.length);
+    for (const [i, story] of stories[code].entries()) {
+      assert.match(story.quote, /\bjeg\b/i);
+      assert.match(story.question, /\?$/);
+      assert.ok(story.alt.length > 30);
+      for (const value of [story.title, story.quote, story.question]) {
+        assert.ok(text.includes(value), code);
+      }
+      const file = new URL("../public" + storyImage(code, i), import.meta.url);
+      const image = readFileSync(file);
+      assert.equal(image.toString("ascii", 8, 12), "WEBP");
+      hashes.add(createHash("sha256").update(image).digest("hex"));
+      quotes.add(story.quote);
+    }
+  }
+  assert.equal(hashes.size, 48);
+  assert.equal(quotes.size, 48);
+});
 
 test("alle 16 profiler har eget indhold til alle fem kapitler", () => {
   assert.deepEqual(
