@@ -6,7 +6,7 @@
 #   3. Traefik (Dokploy): Host(`16.mercantec.tech`) → web:3000
 #
 # Kun frontend er eksponeret via Traefik. api + db er kun internt.
-# Browser kalder /api/* → nginx → http://api:3001/api/*
+# Browser kalder /api/* → nginx → http://samspil-16-api:3001/api/*
 #
 # Lokal udvikling med host-porte:
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
@@ -50,7 +50,8 @@ services:
       ADMIN_ROLES: ${ADMIN_ROLES:-admin}
       ADMIN_ALLOWLIST: ${ADMIN_ALLOWLIST:-}
     networks:
-      - internal
+      internal:
+        aliases: [samspil-16-api]
     depends_on:
       db:
         condition: service_healthy

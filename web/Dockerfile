@@ -1,4 +1,4 @@
-# Vite SPA → nginx. /api proxied to internal api:3001
+# Vite SPA → nginx. /api proxied to internal samspil-16-api:3001
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

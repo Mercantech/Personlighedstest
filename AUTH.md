@@ -47,7 +47,7 @@ JWT valideres på API med JWKS (`iss` + `aud=mercantec-apps`, RS256). Tokens i b
 
 ## Produktion (Dokploy / 16.mercantec.tech)
 
-Samme mønster som øvrige Mercantec-apps: Cloudflare tunnel → Traefik → `web` (nginx). `api` + `db` er kun på det interne netværk; browseren kalder `/api/*`, som nginx proxy’er til `api:3001`.
+Cloudflare og Traefik sender trafik til `web` (nginx). Kun det interne netværk har adgang til `api` og `db`. Browseren kalder `/api/*`, som nginx sender til det private alias `samspil-16-api:3001`. Det generiske navn `api` findes også på det delte Dokploy-netværk.
 
 ```sh
 # På Dokploy-værten (dokploy-network skal findes)
@@ -90,6 +90,8 @@ Matcher → adgang til:
 - `DELETE /api/admin/results/:id` — kræver admin-rolle
 
 ### Samspil i LUP
+
+LUP åbner testen på `/?fra=lup#/test` og den gemte profil på `/?fra=lup#/resultat`. Begge genveje bruger Mercantec Auth. Indgangen fra LUP overfører hverken tokens, gæstebesvarelser eller profilkoder i adressen. Et gemt resultat kan åbnes i LUP via **Brug i Mit CV**. Angiv LUP-adressen i `VITE_LUP_BASE_URL` ved build.
 
 LUP kalder `GET /api/me/profile-summary` med brugerens Mercantec-adgangstoken som Bearer. Samspil vælger kontoen ud fra det validerede `sub`. Opslaget opretter ingen konto. Svaret har `Cache-Control: private, no-store` og indeholder kun profilkode, antal besvarede udsagn og tidspunkt i UTC.
 
