@@ -13,8 +13,8 @@ import { questions } from "../src/data.js";
 import { makeRecord, exportRecords, INSTRUMENT } from "../src/engine.js";
 
 vi.mock("../src/cloud.js", () => ({
-  syncFromCloud: async () => null,
-  saveCloudResult: async () => {},
+  syncFromCloud: vi.fn(async () => null),
+  saveCloudResult: vi.fn(async (result) => ({ result })),
   saveCloudCollectionItem: async () => {},
   deleteCloudResult: async () => {},
   fetchAdminOverview: async () => ({
@@ -31,6 +31,7 @@ vi.mock("../src/cloud.js", () => ({
 }));
 
 beforeEach(() => {
+  vi.clearAllMocks();
   localStorage.clear();
   sessionStorage.clear();
   window.history.replaceState({}, "", "/#/");
@@ -425,7 +426,7 @@ test("logget ind springer navnefelt over og gemmer under Auth-navn", async () =>
     }),
   );
   localStorage.setItem(
-    "samarbejde-v1",
+    "samarbejde-v1:user-1",
     JSON.stringify({
       instrument: INSTRUMENT,
       draft: {
@@ -468,10 +469,85 @@ test("logget ind springer navnefelt over og gemmer under Auth-navn", async () =>
   expect(
     await screen.findByRole("heading", { name: "Kommandør" }, { timeout: 8000 }),
   ).toBeTruthy();
-  const persisted = JSON.parse(localStorage.getItem("samarbejde-v1"));
+  const persisted = JSON.parse(localStorage.getItem("samarbejde-v1:user-1"));
   expect(persisted.result.name).toBe("Auth Elev");
   expect(persisted.result.length).toBe(30);
+  expect(screen.getByRole("link", { name: "Brug i Mit CV" }).href).toBe(
+    "https://lup.dk/student/cv?samspil=1",
+  );
+  expect(screen.getByRole("link", { name: "Min profil i LUP" }).href).toBe(
+    "https://lup.dk/profile#samspil",
+  );
 }, 60000);
+
+test("en ny test efter login bevares over gammel profil, fejl og ny gemning", async () => {
+  const { syncFromCloud, saveCloudResult } = await import("../src/cloud.js");
+  const guest = makeRecord("Alias", Array(30).fill(0));
+  const previous = makeRecord("Elev", questions.map((q) => 3 * q.direction));
+  sessionStorage.setItem("samspil_access_token", fakeJwt({ sub: "a", name: "Elev" }));
+  sessionStorage.setItem("samspil_pending:a", exportRecords([guest]));
+  syncFromCloud.mockResolvedValueOnce({ current: previous, results: [previous] });
+  saveCloudResult.mockRejectedValueOnce(new Error("Ingen forbindelse"));
+  window.history.replaceState({}, "", "/#/resultat");
+  await mount();
+  expect(await screen.findByText("Behold ENTJ")).toBeTruthy();
+  expect(screen.getByText(/Gem XXXX som det aktuelle/)).toBeTruthy();
+  expect(saveCloudResult).not.toHaveBeenCalled();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Gem på min konto" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Ingen forbindelse");
+  expect(screen.queryByRole("link", { name: "Brug i Mit CV" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Prøv igen" }));
+  expect(saveCloudResult).toHaveBeenLastCalledWith({ ...guest, name: "Elev" });
+  expect(sessionStorage.getItem("samspil_pending:a")).toBeNull();
+  expect(await screen.findByText(/XXXX er gemt på din Mercantec-konto/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Brug i Mit CV" })).toBeTruthy();
+});
+
+test("samling og andre konti kan aldrig vises som egen LUP-profil", async () => {
+  const { syncFromCloud, saveCloudResult } = await import("../src/cloud.js");
+  const other = makeRecord("Anden elev", Array(30).fill(0));
+  const own = makeRecord("Elev", questions.map((q) => 3 * q.direction));
+  sessionStorage.setItem("samspil_access_token", fakeJwt({ sub: "a", name: "Elev" }));
+  sessionStorage.setItem("samspil_pending:b", exportRecords([other]));
+  syncFromCloud.mockResolvedValueOnce({ current: own, results: [other, own] });
+  window.history.replaceState({}, "", "/#/grupper");
+  await mount();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Anden elev" }));
+  await user.click(screen.getByRole("button", { name: "Læs hele min feedback" }));
+  expect(await screen.findByText("Du ser en gemt kopi")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Brug i Mit CV" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Gem på min konto" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Vis mit resultat" }));
+  expect(await screen.findByText(/ENTJ er gemt på din Mercantec-konto/)).toBeTruthy();
+  expect(saveCloudResult).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem("samspil_pending:b")).toBeTruthy();
+});
+
+test.each(["test", "resultat"])("LUP åbner %s via PKCE uden at vise gæstens svar", async (page) => {
+  const auth = await import("../src/auth.js");
+  const login = vi.spyOn(auth, "beginLogin").mockResolvedValue(undefined);
+  const guest = makeRecord("Forrige gæst", Array(30).fill(0));
+  localStorage.setItem("samarbejde-v1", JSON.stringify({ instrument: INSTRUMENT, result: guest }));
+  sessionStorage.setItem("samspil_pending:guest", exportRecords([guest]));
+  window.history.replaceState({}, "", `/?fra=lup#/${page}`);
+  await mount();
+  expect(login).toHaveBeenCalledExactlyOnceWith({ fromLup: true });
+  expect(screen.queryByText("Forrige gæst")).toBeNull();
+  expect(screen.getByRole("status").textContent).toContain("Logger ind");
+  login.mockRestore();
+});
+
+test("LUP-genveje accepterer ikke andre login-destinationer", async () => {
+  const auth = await import("../src/auth.js");
+  const login = vi.spyOn(auth, "beginLogin").mockResolvedValue(undefined);
+  window.history.replaceState({}, "", "/?fra=lup#//example.org");
+  await mount();
+  expect(login).not.toHaveBeenCalled();
+  expect(screen.getByText("Siden findes ikke")).toBeTruthy();
+  login.mockRestore();
+});
 
 test("uden admin-rolle skjules Admin-nav, gruppebygger har indsamlingskit", async () => {
   window.history.replaceState({}, "", "/#/grupper");

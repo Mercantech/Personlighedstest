@@ -83,6 +83,12 @@ import SpreadBars from "./SpreadBars.jsx";
 import FamilyAffinity from "./FamilyAffinity.jsx";
 
 const KEY = "samarbejde-v1";
+const subject = getUserProfile()?.sub;
+const cacheKey = subject ? `${KEY}:${subject}` : KEY;
+const lupBase = (import.meta.env.VITE_LUP_BASE_URL || "https://lup.dk").replace(/\/+$/, "");
+const lupEntry = location.pathname === "/"
+  && new URLSearchParams(location.search).get("fra") === "lup"
+  && ["#/test", "#/resultat"].includes(location.hash);
 const DRAFT_VERSION = 2;
 const icons = { Brain, Sprout, Layers, Compass };
 const SCALE_VALUES = [3, 2, 1, 0, -1, -2, -3];
@@ -121,7 +127,7 @@ function migrateDraft(draft) {
 }
 function load() {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY));
+    const v = JSON.parse(localStorage.getItem(cacheKey));
     if (!v) return {};
     return {
       records: parseRecords(exportRecords(v.records || [])),
@@ -136,7 +142,38 @@ function load() {
     };
   }
 }
-const initial = load();
+const initial = (lupEntry && !subject) || isAuthCallbackPath() ? {} : load();
+// Kun egne, netop færdiggjorte tests kan følge et login. En åben profil
+// fra gruppebyggeren og gamle data på en delt computer er ikke en kladde.
+const pendingKey = (sub) => `samspil_pending:${sub || "guest"}`;
+function loadPending(sub) {
+  try {
+    const data = sessionStorage.getItem(pendingKey(sub));
+    return data ? parseRecords(data)[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+function carryGuestResult(user) {
+  const record = loadPending();
+  if (!user || !record) return;
+  sessionStorage.setItem(pendingKey(user.sub), exportRecords([record]));
+  sessionStorage.removeItem(pendingKey());
+  // Bevar samlingen og evt. nyere svar fra andre faner. Den overførte
+  // test skal ikke kunne åbnes af den næste gæst efter lokalt logout.
+  try {
+    const guest = JSON.parse(localStorage.getItem(KEY));
+    if (guest?.result?.id !== record.id) return;
+    guest.result = null;
+    if (JSON.stringify(guest.draft?.answers) === JSON.stringify(record.answers))
+      guest.draft = null;
+    localStorage.setItem(KEY, JSON.stringify(guest));
+  } catch {
+    // Login må ikke afhænge af den valgfrie lokale cache.
+  }
+}
+
 const blank = () => ({
   answers: Array(questions.length).fill(null),
   page: 0,
@@ -146,7 +183,7 @@ const blank = () => ({
 function resolveSaveName(draft, user) {
   if (user) {
     const fromAuth = (user.name || user.email || "").trim();
-    return fromAuth || "Min profil";
+    return fromAuth.slice(0, 80) || "Min profil";
   }
   return draft.name.trim() || "Min profil";
 }
@@ -255,11 +292,42 @@ function useRoute() {
 }
 
 export function App() {
+  if (lupEntry && !subject) return <LupLogin />;
+  return <Samspil />;
+}
+
+function LupLogin() {
+  const started = useRef(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    beginLogin({ fromLup: true }).catch(() => setFailed(true));
+  }, []);
+  return (
+    <main className="page-shell empty-shell">
+      {failed ? (
+        <p role="alert">Kunne ikke starte login. <a className="text-button" href="/#/">Åbn Samspil</a></p>
+      ) : (
+        <p role="status">Logger ind med Mercantec Auth…</p>
+      )}
+    </main>
+  );
+}
+
+function Samspil() {
   const onCallback = isAuthCallbackPath();
   const route = useRoute();
   const [draft, setDraft] = useState(initial.draft || blank);
   const [records, setRecords] = useState(initial.records || []);
-  const [result, setResult] = useState(initial.result || null);
+  const [pending, setPending] = useState(() => loadPending(subject));
+  const [current, setCurrent] = useState(null);
+  const [reading, setReading] = useState(() => !subject && !pending ? initial.result : null);
+  const [syncing, setSyncing] = useState(Boolean(subject));
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const currentChanged = useRef(false);
+  const result = reading || pending || current;
   const [notice, setNotice] = useState(initial.warning || "");
   const [noticeAction, setNoticeAction] = useState(null);
   const [storageBlocked, setStorageBlocked] = useState(!!initial.warning);
@@ -277,8 +345,8 @@ export function App() {
     if (storageBlocked || onCallback) return;
     try {
       localStorage.setItem(
-        KEY,
-        JSON.stringify({ instrument: INSTRUMENT, draft, records, result }),
+        cacheKey,
+        JSON.stringify({ instrument: INSTRUMENT, draft, records, result: subject ? current : pending || reading }),
       );
     } catch {
       flash(
@@ -286,7 +354,7 @@ export function App() {
       );
       setStorageBlocked(true);
     }
-  }, [draft, records, result, storageBlocked, onCallback]);
+  }, [draft, records, pending, current, reading, storageBlocked, onCallback]);
 
   useEffect(() => {
     if (onCallback || !isLoggedIn()) {
@@ -299,9 +367,9 @@ export function App() {
       try {
         const data = await syncFromCloud();
         if (cancelled || !data) return;
-        if (data.current) setResult(data.current);
+        if (!currentChanged.current) setCurrent(data.current);
         const cloud = data.results || [];
-        setCloudSyncedIds(new Set(cloud.map((r) => r.id)));
+        setCloudSyncedIds((prev) => new Set([...prev, ...cloud.map((r) => r.id)]));
         setRecords((prev) => {
           const cloudIds = new Set(cloud.map((r) => r.id));
           const localOnly = prev.filter((r) => !cloudIds.has(r.id));
@@ -309,6 +377,7 @@ export function App() {
         });
       } catch (error) {
         if (!cancelled) {
+          if (!isLoggedIn()) setUser(null);
           flash(
             error.name === "TimeoutError" || error.name === "AbortError"
               ? "Sync tog for lang tid. Prøv igen for at hente din konto."
@@ -319,6 +388,8 @@ export function App() {
             },
           );
         }
+      } finally {
+        if (!cancelled) setSyncing(false);
       }
     })();
     return () => {
@@ -335,18 +406,50 @@ export function App() {
     return () => document.body.classList.remove("immersive-test");
   }, [route, immersive, onCallback]);
 
+  const clearPending = () => {
+    setPending(null);
+    setSaveError("");
+    sessionStorage.removeItem(pendingKey(subject));
+  };
+
   const reset = () =>
     setConfirm({
       title: "Start en ny test?",
       text: "Dine nuværende testsvar nulstilles. Resultater i din samling bevares.",
       action: () => {
         setDraft(blank());
-        setResult(null);
+        setReading(null);
+        clearPending();
         go("/test");
       },
     });
 
+  const savePersonal = async (record) => {
+    if (saving || !user || user.sub !== subject) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const next = { ...record, name: resolveSaveName(draft, user) };
+      const { result: saved } = await saveCloudResult(next);
+      if (saved?.id !== next.id || saved.code !== next.code || getUserProfile()?.sub !== subject)
+        throw new Error("Kontoen kunne ikke bekræfte dit resultat.");
+      currentChanged.current = true;
+      setCurrent(saved);
+      setCloudSyncedIds((prev) => new Set([...prev, saved.id]));
+      clearPending();
+      setDraft((previous) => answeredPrefixCount(previous.answers) ? previous : {
+        ...blank(), answers: next.answers, page: Math.min(next.length, questions.length - 1),
+      });
+    } catch (error) {
+      if (!isLoggedIn()) setUser(null);
+      setSaveError(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const complete = async () => {
+    if (saving) return;
     try {
       const name = resolveSaveName(draft, user);
       const length = answeredPrefixCount(draft.answers);
@@ -356,41 +459,21 @@ export function App() {
         );
         return;
       }
-      let next = result;
+      let next = pending || current;
       if (
-        !result ||
-        result.name !== name ||
-        result.length !== length ||
-        JSON.stringify(result.answers) !== JSON.stringify(draft.answers)
+        !next ||
+        next.name !== name ||
+        next.length !== length ||
+        JSON.stringify(next.answers) !== JSON.stringify(draft.answers)
       ) {
         next = makeRecord(name, draft.answers, { length });
-        setResult(next);
       }
+      setReading(null);
+      setSaveError("");
+      setPending(next);
+      sessionStorage.setItem(pendingKey(subject), exportRecords([next]));
       go("/resultat");
-      if (isLoggedIn() && next) {
-        try {
-          await saveCloudResult(next);
-          setCloudSyncedIds((prev) => new Set([...prev, next.id]));
-          flash("Dit resultat er gemt på din Mercantec-konto.");
-        } catch (cloudError) {
-          flash(`Kunne ikke gemme på kontoen: ${cloudError.message}`, {
-            label: "Prøv igen",
-            run: async () => {
-              try {
-                await saveCloudResult(next);
-                setCloudSyncedIds((prev) => new Set([...prev, next.id]));
-                flash("Dit resultat er gemt på din Mercantec-konto.");
-              } catch (err) {
-                flash(`Kunne ikke gemme på kontoen: ${err.message}`);
-              }
-            },
-          });
-        }
-      } else if (next) {
-        flash(
-          "Resultatet er klar i denne browser. Log ind for at gemme det på din konto.",
-        );
-      }
+      if (isLoggedIn()) await savePersonal(next);
     } catch (e) {
       flash(e.message);
     }
@@ -528,7 +611,7 @@ export function App() {
         tabIndex={-1}
         className={immersive ? "main-immersive" : undefined}
       >
-        {route === "/" && <Home draft={draft} user={user} />}
+        {route === "/" && <Home draft={draft} user={user} hasProfile={!!(pending || current)} onOpen={() => setReading(null)} />}
         {route === "/test" && (
           <Test
             draft={draft}
@@ -545,6 +628,14 @@ export function App() {
         {route === "/resultat" && (
           <Result
             record={result}
+            current={current}
+            pending={pending}
+            syncing={syncing}
+            saving={saving}
+            saveError={saveError}
+            onShowOwn={() => setReading(null)}
+            onDiscard={clearPending}
+            onSave={() => savePersonal(pending)}
             onAdd={add}
             saved={records.some((r) => r.id === result?.id)}
             reset={reset}
@@ -560,8 +651,12 @@ export function App() {
             user={user}
             cloudSyncedIds={cloudSyncedIds}
             setCloudSyncedIds={setCloudSyncedIds}
+            onRemove={(id) => {
+              if (current?.id === id) setCurrent(null);
+              if (reading?.id === id) setReading(null);
+            }}
             onRead={(record) => {
-              setResult(record);
+              setReading(record.id === (pending || current)?.id ? null : record);
               go("/resultat");
             }}
           />
@@ -637,13 +732,14 @@ export function App() {
 }
 function AuthCallback() {
   const [error, setError] = useState("");
+  const exchange = useRef(null);
   useEffect(() => {
     let cancelled = false;
-    const params = new URLSearchParams(window.location.search);
-    handleAuthCallback(params)
+    exchange.current ??= handleAuthCallback();
+    exchange.current
       .then(() => {
         if (cancelled) return;
-        finishAuthRedirect();
+        finishAuthRedirect(carryGuestResult);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -711,7 +807,7 @@ function Confirm({ title, text, action, onClose }) {
   );
 }
 
-function Home({ draft, user }) {
+function Home({ draft, user, hasProfile, onOpen }) {
   const answered = answeredPrefixCount(draft.answers);
   const canSeeProfile = answered >= MIN_TEST_LENGTH;
   const remaining = questions.length - answered;
@@ -784,8 +880,8 @@ function Home({ draft, user }) {
                 .
               </p>
             )}
-            {canSeeProfile && (
-              <a href="#/resultat" className="text-button">
+            {hasProfile && (
+              <a href="#/resultat" className="text-button" onClick={onOpen}>
                 Se din nuværende profil <ArrowRight size={16} />
               </a>
             )}
@@ -1248,7 +1344,65 @@ function Types() {
     </section>
   );
 }
-function Result({ record, onAdd, saved, reset, user }) {
+function ResultAccount({ record, current, pending, saving, saveError, user, onSave, onDiscard, onShowOwn }) {
+  if (record === current && record !== pending && user) {
+    return (
+      <aside className="balanced-note result-account">
+        <div role="status">
+          <strong><CheckCheck size={18} /> {record.code} er gemt på din Mercantec-konto</strong>
+          <p>LUP henter kun profilkode, antal svar og dato. Du vælger selv teksten til dit CV.</p>
+        </div>
+        <div className="actions">
+          <a className="button display-cta" href={`${lupBase}/student/cv?samspil=1`} rel="noreferrer">Brug i Mit CV</a>
+          <a className="button secondary" href={`${lupBase}/profile#samspil`} rel="noreferrer">Min profil i LUP</a>
+        </div>
+      </aside>
+    );
+  }
+  if (record !== pending) {
+    return (
+      <aside className="balanced-note result-account">
+        <div>
+          <strong>Du ser en gemt kopi</strong>
+          <p>Kun dit aktuelle testresultat på din Mercantec-konto kan bruges i LUP.</p>
+        </div>
+        {pending || current ? (
+          <button type="button" className="button" onClick={onShowOwn}>Vis mit resultat</button>
+        ) : user ? (
+          <a href="#/test" className="button">Tag testen</a>
+        ) : (
+          <button type="button" className="button" onClick={beginLogin}>Log ind og hent mit resultat</button>
+        )}
+      </aside>
+    );
+  }
+  return (
+    <aside className="balanced-note result-account">
+      <div role="status">
+        <strong>{saving ? "Gemmer dit resultat…" : "Gem resultatet på din konto"}</strong>
+        {saveError && <p role="alert">Resultatet blev ikke gemt. {saveError}</p>}
+        {!saving && <p>
+          {user
+            ? `Gem ${record.code} som det aktuelle resultat for ${resolveSaveName(null, user)}. Derefter kan du bruge det i dit CV i LUP.`
+            : "Log ind med Mercantec Auth for at gemme dit resultat og bruge det i dit CV i LUP."}
+        </p>}
+      </div>
+      {!saving && (user ? (
+        <div className="actions">
+          <button type="button" className="button display-cta" onClick={onSave}>
+            {saveError ? "Prøv igen" : "Gem på min konto"}
+          </button>
+          {current && <button type="button" className="button secondary" onClick={onDiscard}>Behold {current.code}</button>}
+        </div>
+      ) : (
+        <button type="button" className="button display-cta" onClick={beginLogin}>Log ind for at gemme</button>
+      ))}
+    </aside>
+  );
+}
+
+function Result({ record, onAdd, saved, reset, user, syncing, ...account }) {
+  if (!record && syncing) return <p className="page" role="status">Henter dit resultat…</p>;
   if (!record)
     return (
       <section className="page-shell empty-shell">
@@ -1261,11 +1415,13 @@ function Result({ record, onAdd, saved, reset, user }) {
             med dig
           </h1>
           <p>
-            Gennemfør testen for at se dit resultat. Gemte profiler finder du i
-            gruppebyggeren.
+            {user
+              ? "Gennemfør testen for at se dit resultat. Gemte profiler finder du i gruppebyggeren."
+              : "Har du allerede taget testen? Log ind med samme Mercantec-konto som i LUP."}
           </p>
           <div className="actions">
-            <a href="#/test" className="button display-cta">
+            {!user && <button type="button" className="button display-cta" onClick={beginLogin}>Log ind og hent mit resultat</button>}
+            <a href="#/test" className={user ? "button display-cta" : "button secondary"}>
               Fortsæt testen <ArrowRight size={18} />
             </a>
             <a href="#/grupper" className="button secondary pill">
@@ -1280,10 +1436,11 @@ function Result({ record, onAdd, saved, reset, user }) {
     <section className="page result-page">
       <div className="result-topline">
         <Pill>
-          <CheckCheck size={15} /> DIN TEST ER GENNEMFØRT
+          <CheckCheck size={15} /> {record === account.current || record === account.pending ? "DIN TEST ER GENNEMFØRT" : "GEMT RESULTAT"}
         </Pill>
         <span>{record.name}</span>
       </div>
+      <ResultAccount record={record} user={user} {...account} />
       {record.length < 60 && (
         <aside className="balanced-note short-test-note">
           <Lightbulb size={22} />
@@ -1310,21 +1467,6 @@ function Result({ record, onAdd, saved, reset, user }) {
               Fortsæt gerne — flere svar kan skærpe placeringen på
               dimensionerne.
             </p>
-          </div>
-        </aside>
-      )}
-      {!user && (
-        <aside className="balanced-note short-test-note">
-          <LogIn size={22} />
-          <div>
-            <strong>Gem resultatet på din konto</strong>
-            <p>
-              Log ind med Mercantec Auth, så resultatet følger dig på tværs af
-              enheder. Uden login ligger det kun midlertidigt i denne browser.
-            </p>
-            <button type="button" className="button pill" onClick={beginLogin}>
-              Log ind <ArrowRight size={16} />
-            </button>
           </div>
         </aside>
       )}
@@ -1521,6 +1663,7 @@ function Groups({
   setNotice,
   setConfirm,
   onRead,
+  onRemove,
   user,
   cloudSyncedIds,
   setCloudSyncedIds,
@@ -1588,6 +1731,7 @@ function Groups({
             });
           }
           setRecords(records.filter((item) => item.id !== r.id));
+          onRemove(r.id);
           setGroups([]);
           setNotice(
             user

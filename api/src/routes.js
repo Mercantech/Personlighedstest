@@ -4,9 +4,11 @@ import {
   adminOverview,
   countAdminResults,
   deleteResult,
+  getCurrentProfileSummary,
   getCurrentResult,
   listAdminResults,
   listResults,
+  upsertAccount,
   upsertResult,
 } from "./db.js";
 import { requireAuth, requireAdmin } from "./auth.js";
@@ -50,6 +52,20 @@ router.post("/auth/token", async (req, res) => {
   }
 });
 
+router.use("/me", (_req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  next();
+});
+
+router.get("/me/profile-summary", requireAuth, async (req, res) => {
+  try {
+    const result = await getCurrentProfileSummary(req.user.sub);
+    res.json({ result });
+  } catch {
+    res.status(500).json({ error: "profile_summary_unavailable" });
+  }
+});
+
 router.get("/me", requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
@@ -63,7 +79,12 @@ router.get("/me/result", requireAuth, async (req, res) => {
   }
 });
 
-router.put("/me/result", requireAuth, async (req, res) => {
+async function ensureAccount(req, _res, next) {
+  await upsertAccount(req.user);
+  next();
+}
+
+router.put("/me/result", requireAuth, ensureAccount, async (req, res) => {
   try {
     const saved = await upsertResult(req.user.sub, req.body, {
       asCurrent: true,
@@ -83,7 +104,7 @@ router.get("/me/results", requireAuth, async (req, res) => {
   }
 });
 
-router.put("/me/results/:id", requireAuth, async (req, res) => {
+router.put("/me/results/:id", requireAuth, ensureAccount, async (req, res) => {
   try {
     if (req.body?.id && req.body.id !== req.params.id) {
       res.status(400).json({ error: "id_mismatch" });

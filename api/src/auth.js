@@ -1,6 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { config } from "./config.js";
-import { upsertAccount } from "./db.js";
 
 const JWKS = createRemoteJWKSet(new URL(config.jwksUri));
 
@@ -43,17 +42,22 @@ export async function requireAuth(req, res, next) {
     return;
   }
   try {
-    const { payload } = await jwtVerify(token, JWKS, {
+    const { payload, protectedHeader } = await jwtVerify(token, JWKS, {
       issuer: config.authIssuer,
       audience: config.authAudience,
       algorithms: ["RS256"],
+      requiredClaims: ["sub", "exp"],
     });
-    if (!payload.sub) {
+    if (
+      typeof protectedHeader.kid !== "string" || !protectedHeader.kid ||
+      typeof payload.sub !== "string" ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(payload.sub)
+    ) {
       res.status(401).json({ error: "invalid_token" });
       return;
     }
-    const user = {
-      sub: String(payload.sub),
+    req.user = {
+      sub: payload.sub,
       name: payload.name ? String(payload.name) : null,
       email: payload.email ? String(payload.email) : null,
       roles: rolesFromPayload(payload).map(String),
@@ -61,8 +65,6 @@ export async function requireAuth(req, res, next) {
         ? String(payload.login_method)
         : null,
     };
-    await upsertAccount(user);
-    req.user = user;
     next();
   } catch {
     res.status(401).json({ error: "invalid_token" });

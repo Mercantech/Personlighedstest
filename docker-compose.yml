@@ -74,6 +74,7 @@ services:
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
         VITE_AUTH_CLIENT_ID: ${VITE_AUTH_CLIENT_ID:-samspil}
+        VITE_LUP_BASE_URL: ${VITE_LUP_BASE_URL:-https://lup.dk}
         VITE_ADMIN_ROLES: ${VITE_ADMIN_ROLES:-admin}
         VITE_ADMIN_ALLOWLIST: ${VITE_ADMIN_ALLOWLIST:-}
     restart: unless-stopped

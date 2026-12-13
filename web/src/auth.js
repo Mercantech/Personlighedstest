@@ -39,6 +39,7 @@ const KEYS = {
   refresh: "samspil_refresh_token",
   expiresAt: "samspil_expires_at",
   exchangeLock: "samspil_oauth_exchange_lock",
+  destination: "samspil_login_destination",
 };
 
 function randomString(bytes = 32) {
@@ -63,12 +64,19 @@ async function sha256(plain) {
   return crypto.subtle.digest("SHA-256", new TextEncoder().encode(plain));
 }
 
-export async function beginLogin() {
+export async function beginLogin({ fromLup = false } = {}) {
   const verifier = randomString(48);
   const state = randomString(24);
   const challenge = base64Url(await sha256(verifier));
   sessionStorage.setItem(KEYS.verifier, verifier);
   sessionStorage.setItem(KEYS.state, state);
+  if (!isAuthCallbackPath()) {
+    const result = window.location.hash === "#/resultat";
+    const destination = fromLup
+      ? (result ? "lup-result" : "lup-test")
+      : (result ? "result" : "home");
+    sessionStorage.setItem(KEYS.destination, destination);
+  }
   sessionStorage.removeItem(KEYS.exchangeLock);
   const url = new URL(authConfig.authorizeUrl);
   url.searchParams.set("response_type", "code");
@@ -77,7 +85,8 @@ export async function beginLogin() {
   url.searchParams.set("state", state);
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
-  window.location.assign(url.toString());
+  if (fromLup) window.location.replace(url.toString());
+  else window.location.assign(url.toString());
 }
 
 function storeTokens({ access_token, refresh_token, expires_in }) {
@@ -111,8 +120,8 @@ export function decodeJwtPayload(token = getAccessToken()) {
   try {
     const part = token.split(".")[1];
     if (!part) return null;
-    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/"));
-    return JSON.parse(json);
+    const bytes = atob(part.replace(/-/g, "+").replace(/_/g, "/"));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(bytes, c => c.charCodeAt(0))));
   } catch {
     return null;
   }
@@ -247,7 +256,14 @@ export async function handleAuthCallback(
   }
 }
 
-async function refreshAccessToken() {
+// Synkronisering af samling og aktuelt resultat bruger samme roterende refresh-token.
+let refreshing = null;
+function refreshAccessToken() {
+  refreshing ??= rotateToken().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+async function rotateToken() {
   const refresh = sessionStorage.getItem(KEYS.refresh);
   if (!refresh) throw new Error("Ingen refresh-token");
   await postToken({
@@ -312,7 +328,9 @@ export async function apiFetch(path, options = {}) {
 /** Logger kun ud af Samspil (rydder tokens). Auth-sessionen på mercantec.tech bevares. */
 export function logout() {
   clearTokens();
-  window.location.replace(`${window.location.origin}/#/`);
+  // En hashændring alene lader den tidligere brugers React-tilstand leve videre.
+  window.history.replaceState(null, "", "/#/");
+  window.location.reload();
 }
 
 export function isAuthCallbackPath() {
@@ -320,6 +338,13 @@ export function isAuthCallbackPath() {
   return path === "/callback.html" || path === "/auth/callback";
 }
 
-export function finishAuthRedirect() {
-  window.location.replace(`${window.location.origin}/#/`);
+export function finishAuthRedirect(onReturnToResult) {
+  // Kun et manuelt login fra ens eget resultat må overføre en gæstetest.
+  // En LUP-genvej åbner altid den valgte kontos egen test eller profil.
+  const destination = sessionStorage.getItem(KEYS.destination);
+  sessionStorage.removeItem(KEYS.destination);
+  if (destination === "result") onReturnToResult?.(getUserProfile());
+  if (destination === "lup-test") window.location.replace("/#/test");
+  else if (destination === "lup-result" || destination === "result") window.location.replace("/#/resultat");
+  else window.location.replace("/#/");
 }

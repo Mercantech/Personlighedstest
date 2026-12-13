@@ -81,9 +81,22 @@ Matcher → adgang til:
 - `GET /api/health`
 - `GET /api/me`
 - `GET/PUT /api/me/result` — aktuelt resultat
+- `GET /api/me/profile-summary` — resumé af brugerens aktuelle resultat til LUP
 - `GET /api/me/results` — samling
 - `PUT /api/me/results/:id` — tilføj/opdatér i samling
 - `DELETE /api/me/results/:id`
 - `GET /api/admin/overview` — kræver admin-rolle
 - `GET /api/admin/results` — kræver admin-rolle (`currentOnly`, filtre)
 - `DELETE /api/admin/results/:id` — kræver admin-rolle
+
+### Samspil i LUP
+
+LUP kalder `GET /api/me/profile-summary` med brugerens Mercantec-adgangstoken som Bearer. Samspil vælger kontoen ud fra det validerede `sub`. Opslaget opretter ingen konto. Svaret har `Cache-Control: private, no-store` og indeholder kun profilkode, antal besvarede udsagn og tidspunkt i UTC.
+
+```json
+{ "result": { "code": "EXFJ", "length": 30, "createdAt": "2026-12-13T10:00:00.000Z" } }
+```
+
+En manglende eller ugyldig profil giver `{"result":null}`. Koden kan indeholde X for en dimension i balance. Testen har 30–150 besvarede udsagn. Når den aktuelle profil slettes, forbliver andre resultater i samlingen, og resuméet er tomt, indtil brugeren gemmer et nyt aktuelt resultat.
+
+Kør `npm --prefix api test` med `SAMSPIL_TEST_DATABASE_URL` sat til en separat PostgreSQL-testdatabase for også at kontrollere adskillelse mellem konti. Testen opretter sit eget skema og ruller transaktionen tilbage.

@@ -37,6 +37,24 @@ function mapResult(row) {
 const RESULT_COLUMNS =
   "id, name, code, scores, answers, instrument, balanced, length, created_at";
 
+const CURRENT_RESULT = `
+  FROM accounts a
+  JOIN results r ON r.id = a.current_result_id AND r.user_sub = a.sub
+  WHERE a.sub = $1`;
+
+function validProfile(code, length, date) {
+  return (
+    typeof code === "string" &&
+    /^[EIX][NSX][TFX][JPX]$/.test(code) &&
+    Number.isInteger(length) &&
+    length >= 30 &&
+    length <= 150 &&
+    date instanceof Date &&
+    date.getUTCFullYear() >= 1 &&
+    date.getUTCFullYear() <= 9999
+  );
+}
+
 export async function listResults(userSub) {
   const { rows } = await query(
     `SELECT ${RESULT_COLUMNS}
@@ -51,24 +69,50 @@ export async function listResults(userSub) {
 export async function getCurrentResult(userSub) {
   const { rows } = await query(
     `SELECT ${RESULT_COLUMNS.split(", ").map((c) => `r.${c}`).join(", ")}
-     FROM accounts a
-     JOIN results r ON r.id = a.current_result_id
-     WHERE a.sub = $1`,
+     ${CURRENT_RESULT}`,
     [userSub],
   );
   return mapResult(rows[0]);
 }
 
+export async function getCurrentProfileSummary(userSub) {
+  const { rows } = await query(
+    `SELECT r.code, r.length, r.created_at ${CURRENT_RESULT}`,
+    [userSub],
+  );
+  const row = rows[0];
+  if (!row || !validProfile(row.code, row.length, row.created_at)) return null;
+  return {
+    code: row.code,
+    length: row.length,
+    createdAt: row.created_at.toISOString(),
+  };
+}
+
 export async function upsertResult(userSub, record, { asCurrent = false } = {}) {
-  if (!record?.id || !record.name || !record.code || !record.instrument)
+  const length = record?.length ?? 60;
+  const createdAt = new Date(record?.createdAt ?? Date.now());
+  if (
+    !record?.id ||
+    !record.name ||
+    !record.instrument ||
+    !validProfile(record.code, length, createdAt) ||
+    !Array.isArray(record.scores) ||
+    record.scores.length !== 5 ||
+    !record.scores.every((n) => Number.isInteger(n) && n >= 0 && n <= 100) ||
+    !Array.isArray(record.answers) ||
+    record.answers.length < length ||
+    !record.answers
+      .slice(0, length)
+      .every((n) => Number.isInteger(n) && n >= -3 && n <= 3)
+  ) {
     throw new Error("Ugyldigt resultat.");
-  if (!Array.isArray(record.scores) || !Array.isArray(record.answers))
-    throw new Error("Ugyldigt resultat.");
+  }
 
-  const length = Number(record.length) || 60;
-
-  await query(
-    `INSERT INTO results (
+  // Kun den række, der faktisk blev gemt, kan blive kontoens aktuelle profil.
+  const { rowCount } = await query(
+    `WITH saved AS (
+     INSERT INTO results (
        id, user_sub, name, code, scores, answers, instrument, balanced, length, created_at, synced_at
      ) VALUES (
        $1, $2, $3, $4, $5::int[], $6::int[], $7, $8, $9, $10::timestamptz, now()
@@ -83,7 +127,14 @@ export async function upsertResult(userSub, record, { asCurrent = false } = {}) 
            length = EXCLUDED.length,
            created_at = EXCLUDED.created_at,
            synced_at = now()
-     WHERE results.user_sub = $2`,
+     WHERE results.user_sub = EXCLUDED.user_sub
+     RETURNING id, user_sub
+     )
+     ${asCurrent
+       ? `UPDATE accounts a
+          SET current_result_id = saved.id, updated_at = now()
+          FROM saved WHERE a.sub = saved.user_sub`
+       : "SELECT id FROM saved"}`,
     [
       record.id,
       userSub,
@@ -94,20 +145,11 @@ export async function upsertResult(userSub, record, { asCurrent = false } = {}) 
       record.instrument,
       !!record.balanced,
       length,
-      record.createdAt || new Date().toISOString(),
+      createdAt,
     ],
   );
-
-  if (asCurrent) {
-    await query(
-      `UPDATE accounts
-       SET current_result_id = $2, updated_at = now()
-       WHERE sub = $1`,
-      [userSub, record.id],
-    );
-  }
-
-  return { ...record, length };
+  if (rowCount !== 1) throw new Error("Resultatet kunne ikke gemmes.");
+  return { ...record, length, createdAt: createdAt.toISOString() };
 }
 
 export async function deleteResult(userSub, id) {
@@ -321,40 +363,8 @@ export async function adminOverview() {
 }
 
 export async function adminDeleteResult(id) {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const { rows } = await client.query(
-      `SELECT id, user_sub FROM results WHERE id = $1`,
-      [id],
-    );
-    if (!rows[0]) {
-      await client.query("ROLLBACK");
-      return false;
-    }
-    const { user_sub: userSub } = rows[0];
-    await client.query(
-      `UPDATE accounts SET current_result_id = NULL, updated_at = now()
-       WHERE current_result_id = $1`,
-      [id],
-    );
-    await client.query(`DELETE FROM results WHERE id = $1`, [id]);
-    const { rows: latest } = await client.query(
-      `SELECT id FROM results WHERE user_sub = $1 ORDER BY created_at DESC LIMIT 1`,
-      [userSub],
-    );
-    if (latest[0]) {
-      await client.query(
-        `UPDATE accounts SET current_result_id = $2, updated_at = now() WHERE sub = $1`,
-        [userSub, latest[0].id],
-      );
-    }
-    await client.query("COMMIT");
-    return true;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+  // FK med ON DELETE SET NULL rydder kun den slettede profil. Samlingen
+  // kan indeholde andre elevers tests og må aldrig bruges som reserve.
+  const { rowCount } = await query(`DELETE FROM results WHERE id = $1`, [id]);
+  return rowCount > 0;
 }
