@@ -19,6 +19,7 @@ import {
 import { families, types } from "./data.js";
 import { download } from "./engine.js";
 import { ProfileStories } from "./ProfileStories.jsx";
+import { SoftwareExample } from "./SoftwareExample.jsx";
 import {
   profileGuides,
   profilePreferences,
@@ -339,10 +340,15 @@ function Guide({ code, embedded }) {
     (item) => item.family === type.family && item.code !== code,
   );
   const panelId = `profile-chapter-${code}`;
-  function next() {
-    setChapter(nextChapter.id);
+  function showChapter(id) {
+    setChapter(id);
+    setExpanded(true);
+    if (expanded) focusPanel();
+    else requestAnimationFrame(focusPanel);
+  }
+  function focusPanel() {
     panelRef.current?.focus({ preventScroll: true });
-    panelRef.current?.scrollIntoView({
+    panelRef.current?.scrollIntoView?.({
       behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
         ? "instant"
         : "smooth",
@@ -411,6 +417,7 @@ function Guide({ code, embedded }) {
           <Download size={17} aria-hidden="true" /> Download profilguide
         </button>
       </div>
+      <SoftwareExample code={code} onPractice={() => showChapter("software")} />
       <ProfileStories code={code} />
       <div className="pg-reading-note">
         <Sparkles size={21} aria-hidden="true" />
@@ -469,7 +476,7 @@ function Guide({ code, embedded }) {
           <span>
             0{chapterIndex + 1} <span>/ 05 kapitler</span>
           </span>
-          <button onClick={next}>
+          <button onClick={() => showChapter(nextChapter.id)}>
             {chapterIndex === 4
               ? "Tilbage til overblikket"
               : `Næste: ${nextChapter.label}`}

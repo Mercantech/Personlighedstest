@@ -21,6 +21,8 @@ import {
   Trash2,
   CircleHelp,
   CheckCheck,
+  FileText,
+  Copy,
   LogIn,
   LogOut,
 } from "lucide-react";
@@ -61,6 +63,9 @@ import { DimensionFeedback } from "./DimensionFeedback.jsx";
 import { Profile } from "./ProfileGuide.jsx";
 import { galleryRoute, ProfileStories, StoryGallery } from "./ProfileStories.jsx";
 import { Home } from "./Home.jsx";
+import { SoftwareExample, SoftwareExplorer } from "./SoftwareExample.jsx";
+import software from "./software.json";
+import "./result-cv.css";
 import {
   beginLogin,
   getUserProfile,
@@ -1165,20 +1170,46 @@ function Types() {
     </section>
   );
 }
+function SavedCv({ code }) {
+  const [message, setMessage] = useState("");
+  const proposal = software[code]?.cv ??
+    "Når jeg udvikler software, veksler jeg mellem at afprøve en løsning selv og at gennemgå den med en makker. Vi aftaler, hvordan vi kan se, om den virker.";
+  async function copyProposal() {
+    try {
+      await navigator.clipboard.writeText(proposal);
+      setMessage("Kopieret");
+    } catch {
+      setMessage("Markér teksten ovenfor, og kopiér den manuelt.");
+    }
+  }
+  return (
+    <aside className="result-account saved-cv" aria-label="Fra test til CV">
+      <div className="cv-confirmation">
+        <strong role="status"><CheckCheck aria-hidden="true" size={19} /> {code} er gemt på din Mercantec-konto</strong>
+        <details onToggle={() => setMessage("")}>
+          <summary>Se CV-forslag til software</summary>
+          <div className="cv-extract">
+            <h2><FileText size={19} aria-hidden="true" /> Sådan arbejder jeg med software</h2>
+            <p>{proposal}</p>
+            <div>
+              <button type="button" onClick={copyProposal}><Copy size={16} aria-hidden="true" /> Kopiér tekst</button>
+              <span role="status">{message}</span>
+            </div>
+          </div>
+          <p>Vælg <b>Software</b> og derefter <b>Tilføj til CV</b> i LUP. Tilpas teksten med et projekt, du selv har arbejdet på.</p>
+        </details>
+      </div>
+      <div className="actions">
+        <a className="button display-cta" href={`${lupBase}/student/cv?samspil=1`} rel="noreferrer">Brug i Mit CV <ArrowRight size={17} aria-hidden="true" /></a>
+        <a className="button secondary" href={`${lupBase}/profile#samspil`} rel="noreferrer">Min profil i LUP</a>
+      </div>
+    </aside>
+  );
+}
+
 function ResultAccount({ record, current, pending, saving, saveError, user, onSave, onDiscard, onShowOwn }) {
   if (record === current && record !== pending && user) {
-    return (
-      <aside className="balanced-note result-account">
-        <div role="status">
-          <strong><CheckCheck size={18} /> {record.code} er gemt på din Mercantec-konto</strong>
-          <p>Du kan se resultatet i LUP. Du vælger selv teksten til dit CV.</p>
-        </div>
-        <div className="actions">
-          <a className="button display-cta" href={`${lupBase}/student/cv?samspil=1`} rel="noreferrer">Brug i Mit CV</a>
-          <a className="button secondary" href={`${lupBase}/profile#samspil`} rel="noreferrer">Min profil i LUP</a>
-        </div>
-      </aside>
-    );
+    return <SavedCv key={record.code} code={record.code} />;
   }
   if (record !== pending) {
     return (
@@ -1358,6 +1389,23 @@ function Result({ record, onAdd, saved, reset, user, syncing, ...account }) {
   );
 }
 
+function MixedSoftware({ codes }) {
+  const [selection, setSelection] = useState("");
+  return (
+    <section className="mixed-software">
+      <h2>Din profil i et softwareprojekt</h2>
+      <p>Flere eksempler kan passe til dig. Vælg en figur for at læse med. Det ændrer ikke dit resultat.</p>
+      <select aria-label="Vælg et softwareeksempel" value={selection} onChange={(e) => setSelection(e.target.value)}>
+        <option value="">Vælg et eksempel</option>
+        {types.filter((type) => codes.includes(type.code)).map(({ code, name }) =>
+          <option value={code} key={code}>{name} ({code})</option>
+        )}
+      </select>
+      {selection && <SoftwareExample code={selection} />}
+    </section>
+  );
+}
+
 function MidProfile({ code }) {
   const all = expandTypeCodes(code);
   const neighbors = neighborTypeCodes(code, 4);
@@ -1456,6 +1504,7 @@ function MidProfile({ code }) {
       </div>
 
       <ProfileStories key={code} code={code} />
+      <MixedSoftware key={code} codes={all} />
       <div className="mid-guide">
         <Lightbulb size={28} />
         <div>
@@ -2145,20 +2194,16 @@ function Software() {
   ];
   return (
     <section className="page-shell software-page">
+      <SoftwareExplorer />
       <div className="shell-intro software-intro">
         <Pill>
           <Code2 size={16} /> FRA INDSIGT TIL PRAKSIS
         </Pill>
-        <h1>
-          Bedre kode starter
-          <br />
-          også mellem mennesker.
-        </h1>
+        <h2>Fire øvelser til jeres næste sprint</h2>
         <p>
-          Personlighed siger noget om, hvordan I gerne arbejder – ikke om, hvem
-          der må kode, teste eller facilitere. Her får I fire konkrete
-          arbejdsmønstre, I kan bruge i softwareprojekter, når I vil omsætte
-          forskelle til aftaler.
+          Vælg en opgave fra udlånsappen eller jeres eget projekt. Prøv en af
+          øvelserne sammen, og byt roller undervejs. Hvad opdager I, når I ser
+          koden med en andens øjne?
         </p>
         <FigureStrip
           className="software-intro-figures"
@@ -2208,12 +2253,11 @@ function Software() {
         <div className="wave-inner software-close-inner">
           <TypeFigure code="ISFP" size={220} className="software-close-figure" />
           <div>
-            <h3>Roller er noget, I øver – ikke noget, testen tildeler.</h3>
+            <h3>Giv alle en tur ved tastaturet</h3>
             <p>
-              Lad alle prøve at kode, teste, facilitere og præsentere. Brug
-              profilen til at finde gode arbejdsbetingelser: hvornår I har brug
-              for stille fordybelse, hvornår I har brug for hurtig sparring, og
-              hvordan I giver feedback, der faktisk kan bruges.
+              Din profil siger noget om, hvordan du foretrækker at arbejde.
+              Alle kan lære at kode, teste og præsentere. Tal om, hvornår I
+              har brug for ro, og hvornår det hjælper at få en makker med.
             </p>
           </div>
         </div>
@@ -2227,8 +2271,7 @@ function Software() {
           grupper med omtanke?
         </h2>
         <p>
-          Saml profiler, og brug forskellene som startpunkt for samtalen
-          – ikke som facit.
+          Saml profilerne, og tal om, hvad I hver især gerne vil øve jer på.
         </p>
         <div className="actions">
           <a href="#/grupper" className="button display-cta">

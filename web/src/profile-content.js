@@ -1,5 +1,8 @@
 import { types, families, dimensions } from "./data.js";
 import { stories, topics } from "./stories/index.js";
+import software from "./software.json" with { type: "json" };
+
+export const softwareBrief = "I bygger en app, hvor elever kan låne skolens udstyr.";
 
 // Egne, pædagogiske beskrivelser. Eksemplerne er invitationer til refleksion,
 // ikke individuelle vurderinger eller forudsigelser af elevens evner.
@@ -1172,6 +1175,7 @@ export function profileReadingGuide(code) {
   const type = types.find((item) => item.code === code);
   const guide = profileGuides[code];
   if (!type || !guide) throw new Error("Ukendt profil");
+  const project = software[code];
   return [
     `SAMSPIL · ${type.name.toUpperCase()} (${code})`,
     families[type.family].name,
@@ -1197,6 +1201,19 @@ export function profileReadingGuide(code) {
     guide.misread,
     `Prøv at sige: ${guide.phrase}`,
     "I SOFTWAREPROJEKTER",
+    [
+      project.focus,
+      project.reason,
+      softwareBrief,
+      project.example,
+      "En mulig faldgrube",
+      project.pitfall,
+      "Prøv selv",
+      project.practice,
+      "Idé til dit CV",
+      project.cv,
+      "Brug kun det, du genkender. Tilføj et eksempel fra dit eget projekt.",
+    ].join("\n"),
     guide.scenario.title,
     guide.scenario.context,
     `En mulig første impuls: ${guide.scenario.instinct}`,

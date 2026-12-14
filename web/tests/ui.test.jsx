@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { questions } from "../src/data.js";
+import software from "../src/software.json";
 import { makeRecord, exportRecords, INSTRUMENT } from "../src/engine.js";
 
 vi.mock("../src/cloud.js", () => ({
@@ -125,6 +126,21 @@ test("eleven kan gennemføre kort test (30), se resultat, gemme og genindlæse",
   await mount();
   expect(screen.getByRole("heading", { name: "Kommandør" })).toBeTruthy();
 }, 120000);
+
+test("hver af de 16 figurer forklarer en opgave i samme app og har sin egen CV-tekst", async () => {
+  window.history.replaceState({}, "", "/#/software");
+  await mount();
+  const cast = within(screen.getByRole("group", { name: "Vælg en profil" }));
+  expect(cast.getAllByRole("button")).toHaveLength(16);
+  expect(new Set(Object.values(software).map((item) => item.cv)).size).toBe(16);
+  for (const [code, item] of Object.entries(software)) {
+    const choice = cast.getByRole("button", { name: new RegExp(code) });
+    fireEvent.click(choice);
+    expect(choice.getAttribute("aria-pressed")).toBe("true");
+    const reader = screen.getByRole("heading", { name: item.focus }).closest("article");
+    for (const field of Object.values(item)) expect(reader.textContent).toContain(field);
+  }
+}, 15000);
 
 test("galleri viser alle 16 lokale figurer, filtrerer og åbner softwarebeskrivelser", async () => {
   const user = userEvent.setup();
@@ -520,6 +536,10 @@ test("logget ind springer navnefelt over og gemmer under Auth-navn", async () =>
   const persisted = JSON.parse(localStorage.getItem("samarbejde-v1:user-1"));
   expect(persisted.result.name).toBe("Auth Elev");
   expect(persisted.result.length).toBe(30);
+  await user.click(screen.getByText("Se CV-forslag til software"));
+  expect(screen.getByText(software.ENTJ.cv)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Kopiér tekst" }));
+  expect(await navigator.clipboard.readText()).toBe(software.ENTJ.cv);
   expect(screen.getByRole("link", { name: "Brug i Mit CV" }).href).toBe(
     "https://lup.dk/student/cv?samspil=1",
   );
@@ -549,6 +569,12 @@ test("en ny test efter login bevares over gammel profil, fejl og ny gemning", as
   expect(saveCloudResult).toHaveBeenLastCalledWith({ ...guest, name: "Elev" });
   expect(sessionStorage.getItem("samspil_pending:a")).toBeNull();
   expect(await screen.findByText(/XXXX er gemt på din Mercantec-konto/)).toBeTruthy();
+  const selection = screen.getByLabelText("Vælg et softwareeksempel");
+  expect(selection.value).toBe("");
+  expect(selection.options).toHaveLength(17);
+  await user.selectOptions(selection, "ISFP");
+  expect(screen.getByRole("heading", { name: software.ISFP.focus })).toBeTruthy();
+  expect(screen.getByText(/XXXX er gemt på din Mercantec-konto/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Brug i Mit CV" })).toBeTruthy();
 });
 
