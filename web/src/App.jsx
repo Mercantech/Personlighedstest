@@ -3,7 +3,6 @@ import {
   ArrowRight,
   ArrowLeft,
   Check,
-  Clock3,
   ShieldCheck,
   Users,
   Download,
@@ -61,6 +60,7 @@ import "./styles.css";
 import { DimensionFeedback } from "./DimensionFeedback.jsx";
 import { Profile } from "./ProfileGuide.jsx";
 import { galleryRoute, ProfileStories, StoryGallery } from "./ProfileStories.jsx";
+import { Home } from "./Home.jsx";
 import {
   beginLogin,
   getUserProfile,
@@ -572,7 +572,7 @@ function Samspil() {
               </a>
             ))}
           </nav>
-          <a href="#/om" className="header-about">
+          <a href="#/om" className="header-about" aria-label="Om testen">
             <CircleHelp size={18} /> Om testen
           </a>
           <div className="header-auth">
@@ -812,170 +812,14 @@ function Confirm({ title, text, action, onClose }) {
   );
 }
 
-function Home({ draft, user, hasProfile, onOpen }) {
-  const answered = answeredPrefixCount(draft.answers);
-  const canSeeProfile = answered >= MIN_TEST_LENGTH;
-  const remaining = questions.length - answered;
 
-  return (
-    <>
-      <section className="test-hero">
-        <div className="hero-side-figures" aria-hidden="true">
-          <TypeFigure
-            code="INTJ"
-            size={200}
-            className="hero-float hero-float-tl"
-          />
-          <TypeFigure
-            code="ENFP"
-            size={200}
-            className="hero-float hero-float-bl"
-          />
-          <TypeFigure
-            code="ISFJ"
-            size={200}
-            className="hero-float hero-float-tr"
-          />
-          <TypeFigure
-            code="ESTP"
-            size={200}
-            className="hero-float hero-float-br"
-          />
-        </div>
-        <div className="hero-core">
-          <h1>
-            Forskellige personligheder.
-            <br />
-            <span>Stærkere sammen.</span>
-          </h1>
-          <p>
-            Lær dine arbejdspræferencer at kende – og opdag, hvad du
-            <br className="desktop-break" /> bringer med ind i dit næste
-            softwareprojekt.
-          </p>
-          <p className="length-picker-note">
-            Mindst {MIN_TEST_LENGTH} udsagn for en profil. Du kan stoppe når som
-            helst derefter — eller fortsætte op til {questions.length} for et
-            skarpere billede.
-          </p>
-          <div className="hero-facts">
-            <span>
-              <Clock3 size={16} /> Fra ca. 5 minutter
-            </span>
-            <span>
-              <CheckCheck size={18} /> {MIN_TEST_LENGTH}–{questions.length}{" "}
-              udsagn
-            </span>
-            <span>
-              <ShieldCheck size={17} />
-              {user ? " Gemmes på din konto" : " Log ind for at gemme"}
-            </span>
-          </div>
-          <div className="hero-cta">
-            <a href="#/test" className="button display-cta">
-              {answered > 0 ? "Fortsæt testen" : "Start testen"}{" "}
-              <ArrowRight size={18} />
-            </a>
-            {answered > 0 && (
-              <p className="hero-cta-note">
-                Du har svaret på {answered}
-                {canSeeProfile
-                  ? ` udsagn${remaining > 0 ? ` · ${remaining} tilbage` : ""}`
-                  : ` af ${MIN_TEST_LENGTH} (minimum til profil)`}
-                .
-              </p>
-            )}
-            {hasProfile && (
-              <a href="#/resultat" className="text-button" onClick={onOpen}>
-                Se din nuværende profil <ArrowRight size={16} />
-              </a>
-            )}
-            <a href={"#" + galleryRoute} className="story-link">
-              Se de 16 typer i hverdagen <ArrowRight size={16} aria-hidden="true" />
-            </a>
-          </div>
-        </div>
-        <div className="steps">
-          <article className="step blue">
-            <TypeFigure code="ISFJ" size={220} className="step-figure" />
-            <div className="step-copy">
-              <Pill>TRIN 01</Pill>
-              <h2>Vær dig selv</h2>
-              <p>
-                Svar ud fra din hverdag. Der er ingen rigtige eller forkerte
-                svar.
-              </p>
-            </div>
-          </article>
-          <article className="step green">
-            <TypeFigure code="ENFP" size={220} className="step-figure" />
-            <div className="step-copy">
-              <Pill>TRIN 02</Pill>
-              <h2>Opdag din profil</h2>
-              <p>
-                Efter {MIN_TEST_LENGTH} udsagn kan du se din profil — og svare
-                flere for at skærpe den.
-              </p>
-            </div>
-          </article>
-          <article className="step purple">
-            <TypeFigure code="INTJ" size={220} className="step-figure" />
-            <div className="step-copy">
-              <Pill>TRIN 03</Pill>
-              <h2>Byg bedre sammen</h2>
-              <p>
-                Brug jeres forskelle til at tale om roller, kode og godt
-                samarbejde.
-              </p>
-            </div>
-          </article>
-        </div>
-      </section>
-      <section className="wave-section band-explorers about-note">
-        <div className="wave-inner test-reflection">
-          <Lightbulb size={29} />
-          <div>
-            <h3>En samtalestarter, ikke en facitliste.</h3>
-            <p>
-              Din profil beskriver præferencer – ikke dine evner. Du kan udvikle
-              dig og trives i mange forskellige roller.
-            </p>
-          </div>
-          <a href="#/om">
-            Sådan virker testen <ArrowRight size={17} />
-          </a>
-        </div>
-      </section>
-      <section className="bottom-cta">
-        <FigureStrip size="sm" codes={["INFJ", "ENTP", "ESFJ"]} />
-        <Pill>FRA SVAR TIL SAMTALE</Pill>
-        <h2>
-          Klar til at møde
-          <br />
-          de 16 perspektiver?
-        </h2>
-        <p>
-          Udforsk profilerne, mens du svarer – eller gem dem til, når din egen
-          type er klar.
-        </p>
-        <div className="actions">
-          <a href="#/test" className="button display-cta">
-            {answered > 0 ? "Fortsæt testen" : "Start testen"}{" "}
-            <ArrowRight size={18} />
-          </a>
-          <a href="#/typer" className="button secondary pill">
-            Se typegalleriet
-          </a>
-        </div>
-      </section>
-    </>
-  );
-}
 
 function Test({ draft, setDraft, complete, reset, user }) {
   const [error, setError] = useState("");
   const [leaving, setLeaving] = useState(false);
   const advanceRef = useRef(null);
+  const keyboard = useRef(false);
+  const statement = useRef(null);
   const lastIndex = questions.length - 1;
   const count = answeredPrefixCount(draft.answers);
   const index = Math.max(
@@ -984,15 +828,21 @@ function Test({ draft, setDraft, complete, reset, user }) {
   );
   const q = questions[index];
   const dim = dimensions.find((d) => d.id === q.dimension);
-  const figureCode = DIM_FIGURE[q.dimension] || "ENFP";
-  const answered = draft.answers[index] !== null;
-  const progress = (count / questions.length) * 100;
-  const ring = 2 * Math.PI * 42;
+  const guides = [
+    DIM_FIGURE.EI, DIM_FIGURE.NS, DIM_FIGURE.TF, DIM_FIGURE.JP, DIM_FIGURE.AT,
+    "INTP", "ISFJ", "ISTP", "INFJ", "ENTJ", "ESTJ", "ISFP",
+    "INFP", "ENTP", "ESFJ", "ESFP",
+  ];
+  const figureCode = guides[index % guides.length];
+  const family = types.find((type) => type.code === figureCode).family;
   const canFinish = count >= MIN_TEST_LENGTH;
   const loggedIn = Boolean(user);
   const showNameField = canFinish && !loggedIn;
 
   useEffect(() => () => clearTimeout(advanceRef.current), []);
+  useEffect(() => {
+    statement.current?.focus({ preventScroll: true });
+  }, [index]);
 
   const goTo = (nextIndex) => {
     if (leaving) return;
@@ -1007,7 +857,7 @@ function Test({ draft, setDraft, complete, reset, user }) {
       }));
       setLeaving(false);
       setError("");
-    }, 360);
+    }, 300);
   };
 
   const answer = (value) => {
@@ -1017,18 +867,8 @@ function Test({ draft, setDraft, complete, reset, user }) {
     const nextDraft = { ...draft, answers, v: DRAFT_VERSION };
     setDraft(nextDraft);
     setError("");
-    if (index < lastIndex) {
-      setLeaving(true);
-      clearTimeout(advanceRef.current);
-      advanceRef.current = setTimeout(() => {
-        setDraft({
-          ...nextDraft,
-          page: index + 1,
-          v: DRAFT_VERSION,
-        });
-        setLeaving(false);
-      }, 360);
-    }
+    // Piletasterne skal kunne flytte valget frit på det samme udsagn.
+    if (!keyboard.current && index < lastIndex) goTo(index + 1);
   };
 
   const tryComplete = () => {
@@ -1042,6 +882,8 @@ function Test({ draft, setDraft, complete, reset, user }) {
 
   const submit = (e) => {
     e.preventDefault();
+    if (leaving) return;
+    if (index === lastIndex && canFinish) return tryComplete();
     if (draft.answers[index] === null) {
       setError("Vælg et svar, før du går videre.");
       document.querySelector(`#${q.id} input`)?.focus({ preventScroll: true });
@@ -1055,200 +897,160 @@ function Test({ draft, setDraft, complete, reset, user }) {
   };
 
   return (
-    <section
-      className="test-immersive"
-      style={{ "--dimension-color": dim?.color || "var(--teal)" }}
-    >
-      <div className="test-immersive-bar">
-        <a
-          className="brand test-immersive-brand"
-          href="#/"
-          aria-label="Luk testen og gå til forsiden"
-        >
-          <span className="brand-icon">
-            <Users size={22} strokeWidth={2.2} />
-          </span>
-          <span>
-            samspil<span className="brand-dot">.</span>
-          </span>
-        </a>
-        <div className="test-progress-ring" aria-hidden="true">
-          <svg viewBox="0 0 100 100" width="56" height="56">
-            <circle className="test-progress-bg" cx="50" cy="50" r="42" />
-            <circle
-              className="test-progress-fg"
-              cx="50"
-              cy="50"
-              r="42"
-              style={{
-                strokeDasharray: `${ring}`,
-                strokeDashoffset: `${ring - (progress / 100) * ring}`,
-                stroke: dim?.color || "var(--teal)",
-              }}
-            />
-          </svg>
-          <span>
-            <strong>{count}</strong>
-            <small>/{questions.length}</small>
-          </span>
-        </div>
-        <button
-          type="button"
-          className="icon-button test-immersive-close"
-          aria-label="Luk testen"
-          onClick={() => go("/")}
-        >
-          <X size={22} />
-        </button>
-      </div>
-
-      <div className="test-immersive-stage">
-        <CompanionMorph code={figureCode} beat={index} size={200} />
-        <div className="test-immersive-copy">
-          <span className="eyebrow">
-            UDSAGN {index + 1} AF {questions.length}
-            {dim ? ` · ${dim.title.toUpperCase()}` : ""}
-            {count >= MIN_TEST_LENGTH ? " · PROFIL KLAR" : ""}
-          </span>
-        </div>
-        <div className="test-milestones" aria-hidden="true">
-          {Array.from({ length: 5 }, (_, i) => {
-            const mark = MIN_TEST_LENGTH + i * 30;
-            return (
-              <span
-                key={mark}
-                className={
-                  count >= mark ? "done" : count >= mark - 30 ? "active" : ""
-                }
-              />
-            );
-          })}
-        </div>
-        <form className="test-immersive-form" onSubmit={submit}>
-          <fieldset
-            id={q.id}
-            className={`question focus-question ${answered ? "answered" : ""} ${leaving ? "is-leaving" : "is-entering"}`}
-            key={q.id}
+    <section className={`test-immersive sp-quiz-shell ${family}`} aria-label="Personlighedstest">
+      <div className="samspil-quiz">
+        <div className="quiz-top">
+          <a
+            className="brand test-immersive-brand"
+            href="#/"
+            aria-label="Luk testen og gå til forsiden"
           >
-            <legend>
-              <span className="question-number">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              {q.text}
-            </legend>
-            <div className="scale">
-              <span className="agree scale-label">Enig</span>
-              <div className="scale-options">
-                {SCALE_VALUES.map((value, j) => (
-                  <label
-                    className={`choice ${value > 0 ? "positive" : value < 0 ? "negative" : "neutral"} size-${Math.abs(value)}`}
-                    key={value}
-                    title={SCALE_LABELS[j]}
-                  >
-                    <input
-                      type="radio"
-                      name={q.id}
-                      value={value}
-                      checked={draft.answers[index] === value}
-                      aria-label={SCALE_LABELS[j]}
-                      onChange={() => answer(value)}
-                    />
-                    <span>
-                      <Check size={22} strokeWidth={2.5} />
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <span className="disagree scale-label">Uenig</span>
-            </div>
-          </fieldset>
-          {showNameField && (
-            <div className="name-field">
-              <label htmlFor="student-name">
-                Navn eller alias <span>(valgfrit)</span>
-              </label>
-              <input
-                id="student-name"
-                maxLength={80}
-                value={draft.name}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    name: e.target.value,
-                    v: DRAFT_VERSION,
-                  })
-                }
-                placeholder="Fx Elev 12"
-              />
-              <p>Vises på dit resultat og i den fil, du selv vælger at dele.</p>
-            </div>
-          )}
-          {canFinish && loggedIn && (
-            <p className="auth-save-note">
-              Resultatet gemmes som{" "}
-              <strong>{resolveSaveName(draft, user)}</strong>.
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-          <div className="test-actions">
-            <button
-              type="button"
-              className="text-button"
-              disabled={index === 0 || leaving}
-              onClick={() => goTo(index - 1)}
-            >
-              <ArrowLeft size={18} /> Tilbage
-            </button>
-            <div className="test-actions-end">
-              {canFinish && index < lastIndex && (
-                <button
-                  type="button"
-                  className="button pill"
-                  disabled={leaving}
-                  onClick={tryComplete}
-                >
-                  Se profil nu <ArrowRight size={19} />
-                </button>
-              )}
-              {index === lastIndex ? (
-                <button
-                  type="submit"
-                  className="button pill"
-                  disabled={leaving || count < MIN_TEST_LENGTH}
-                >
-                  Se min profil <ArrowRight size={19} />
-                </button>
+            <span className="brand-icon">
+              <Users size={22} strokeWidth={2.2} />
+            </span>
+            <span>
+              samspil<span className="brand-dot">.</span>
+            </span>
+          </a>
+          <div className="quiz-progress">
+            <div className="progress-label">
+              <strong>{count} af {questions.length} svar</strong>
+              {canFinish ? (
+                <span className="ready"><Check size={18} /> Profil klar</span>
               ) : (
-                <button
-                  type="submit"
-                  className="button pill secondary"
-                  disabled={leaving}
-                >
+                <span>{MIN_TEST_LENGTH - count} svar til din profil</span>
+              )}
+            </div>
+            <progress value={count} max={questions.length} aria-label="Besvarede udsagn" />
+          </div>
+          <button
+            type="button"
+            className="quiz-pause"
+            title="Luk testen og fortsæt senere"
+            onClick={() => go("/")}
+          >
+            <span className="pause-sign" aria-hidden="true" /> Sæt på pause
+          </button>
+        </div>
+
+        <div className="quiz-stage">
+          <div className="quiz-character" aria-hidden="true">
+            <span className="quiz-orbit" />
+            <span className="quiz-glint" />
+            <div className="companion">
+              <CompanionMorph code={figureCode} beat={index} size={420} />
+            </div>
+          </div>
+          <form className="quiz-form" onSubmit={submit}>
+            <fieldset id={q.id} key={q.id}>
+              <legend>
+                <span className="question-info">
+                  <span>Udsagn {index + 1}</span><span>{dim?.title}</span>
+                </span>
+                <span className="quiz-heading" ref={statement} tabIndex={-1}>{q.text}</span>
+              </legend>
+              <div
+                className="quiz-scale"
+                onPointerDown={() => { keyboard.current = false; }}
+                onKeyDown={(event) => {
+                  keyboard.current = true;
+                  if (event.key === "Enter") submit(event);
+                }}
+              >
+                <div className="scale-options">
+                  {SCALE_VALUES.map((value, j) => (
+                    <label
+                      className={`quiz-choice ${value > 0 ? "agree" : value < 0 ? "disagree" : "neutral"}`}
+                      key={value}
+                      style={{ "--magnitude": Math.abs(value) }}
+                    >
+                      <input
+                        type="radio"
+                        name={q.id}
+                        value={value}
+                        checked={draft.answers[index] === value}
+                        disabled={leaving}
+                        aria-label={SCALE_LABELS[j]}
+                        onChange={() => answer(value)}
+                      />
+                      <span className="choice-mark"><Check size={22} strokeWidth={2.5} /></span>
+                      {Math.abs(value) > 0 && Math.abs(value) < 3 && (
+                        <span className="choice-tip" aria-hidden="true">{SCALE_LABELS[j]}</span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+                <div className="scale-ends" aria-hidden="true">
+                  <span>Meget enig</span><span>Neutral</span><span>Meget uenig</span>
+                </div>
+              </div>
+            </fieldset>
+            {showNameField && (
+              <div className="quiz-name">
+                <label htmlFor="student-name">
+                  Navn eller alias <span>(valgfrit)</span>
+                </label>
+                <input
+                  id="student-name"
+                  maxLength={80}
+                  value={draft.name}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      name: e.target.value,
+                      v: DRAFT_VERSION,
+                    })
+                  }
+                  placeholder="Fx Elev 12"
+                />
+                <p>Vises på dit resultat og i den fil, du selv vælger at dele.</p>
+              </div>
+            )}
+            {canFinish && loggedIn && (
+              <p className="quiz-hint">
+                Resultatet gemmes som{" "}
+                <strong>{resolveSaveName(draft, user)}</strong>.
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="quiz-error">
+                {error}
+              </p>
+            )}
+            <div className="quiz-actions">
+              <button
+                type="button"
+                className="quiz-back"
+                disabled={index === 0 || leaving}
+                onClick={() => goTo(index - 1)}
+              >
+                <ArrowLeft size={18} /> Tilbage
+              </button>
+              {index < lastIndex && (
+                <button type="submit" className="quiz-next" disabled={leaving}>
                   Næste <ArrowRight size={19} />
                 </button>
               )}
+              {canFinish && (
+                <button
+                  type="button" className="quiz-finish" disabled={leaving}
+                  onClick={tryComplete}
+                >
+                  {index === lastIndex ? "Se min profil" : "Se profil nu"} <ArrowRight size={19} />
+                </button>
+              )}
             </div>
-          </div>
-        </form>
-        <div className="test-footnote">
-          <span>
-            <ShieldCheck size={16} /> Udkast caches i browseren
-            {count < MIN_TEST_LENGTH
-              ? ` · ${MIN_TEST_LENGTH - count} til profil`
-              : count < questions.length
-                ? " · du kan stoppe eller fortsætte"
-                : ""}
-            .
-          </span>
-          {count > 0 && (
-            <button className="text-button" onClick={reset}>
-              <RotateCcw size={14} /> Start forfra
-            </button>
-          )}
+            <div className="quiz-footer">
+              <span className="quiz-hint">
+                <ShieldCheck size={16} /> Dine svar gemmes i browseren.
+              </span>
+              {count > 0 && (
+                <button type="button" className="quiz-restart" onClick={reset} disabled={leaving}>
+                  <RotateCcw size={14} /> Start forfra
+                </button>
+              )}
+            </div>
+          </form>
         </div>
       </div>
     </section>
@@ -1256,104 +1058,110 @@ function Test({ draft, setDraft, complete, reset, user }) {
 }
 
 function Types() {
-  const [filter, setFilter] = useState("all");
+  const views = ["Figurer", "Læring", "Samarbejde", "Under pres"];
+  const previews = ["INFP", "ESFP", "ESTJ"];
+  const previous = window.history.state?.typeGallery;
+  const [filter, setFilter] = useState(previous?.filter || "all");
+  const [view, setView] = useState(previous?.view || 0);
+
+  // Browser back from a profile or story should bring back the same collection.
+  const show = (nextFilter, nextView) => {
+    setFilter(nextFilter);
+    setView(nextView);
+    window.history.replaceState({
+      ...window.history.state,
+      typeGallery: { filter: nextFilter, view: nextView },
+    }, "");
+  };
+  const scene = (code, topic) => (
+    <span className="spg-scene">
+      <img src={`/illustrations/stories/${code.toLowerCase()}-${topic}.webp`}
+        width="756" height="504" alt="" loading="lazy" />
+    </span>
+  );
+
   return (
-    <section className="types-page">
-      <div className="page-intro types-intro">
-        <Pill>16 PERSPEKTIVER PÅ SAMARBEJDE</Pill>
-        <h1>Personlighedstyper</h1>
-        <p>
-          Udforsk profilerne. Genkend en styrke, bliv nysgerrig på en forskel,
-          <br className="desktop-break" /> og tag samtalen med ind i dit team.
-        </p>
-        <div className="actions">
-          <a href="#/test" className="button types-test-link">
-            Find din personlighedstype <ArrowRight size={18} />
-          </a>
-          <a href={"#" + galleryRoute} className="button secondary">
-            Se typerne i hverdagen <BookOpen size={18} aria-hidden="true" />
-          </a>
+    <section className="spg-page">
+      <div className="spg">
+        <div className="spg-intro">
+          <div className="spg-lead">
+            <h1 className="spg-title">Mød de <span>16</span> typer</h1>
+            <p>Hvem minder dig om dig selv? Se figurerne eller vælg en situation fra deres hverdag.</p>
+            <a className="spg-action" href="#/test">
+              Find din personlighedstype <ArrowRight size={18} aria-hidden="true" />
+            </a>
+          </div>
+          <div className="spg-views" role="group" aria-label="Vis figurer eller situationer">
+            {views.map((label, index) => (
+              <button type="button" className="spg-view" key={label} aria-pressed={view === index}
+                onClick={() => show(filter, index)}>
+                {index === 0 ? (
+                  <span className="spg-cast">
+                    {["intj", "enfp", "istp"].map(code => (
+                      <img key={code} src={`/illustrations/${code}.webp`} width="160" height="160" alt="" />
+                    ))}
+                  </span>
+                ) : scene(previews[index - 1], index)}
+                <span className="spg-caption">{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-      <div className="filters" aria-label="Filtrér typer">
-        {[
-          ["all", "Alle 16 typer"],
-          ...Object.entries(families).map(([k, f]) => [k, f.name]),
-        ].map(([key, label]) => (
-          <button
-            key={key}
-            className={filter === key ? "selected" : ""}
-            aria-pressed={filter === key}
-            onClick={() => setFilter(key)}
-          >
-            {label}
+        <div className="spg-filter" role="group" aria-label="Filtrér typer">
+          <button type="button" aria-pressed={filter === "all"} onClick={() => show("all", view)}>
+            Alle 16 typer
           </button>
-        ))}
-      </div>
-      {Object.entries(families)
-        .filter(([k]) => filter === "all" || filter === k)
-        .map(([key, f]) => (
-          <section
-            className={`family-section family-${key}`}
-            key={key}
-            style={{ "--family": f.color, "--pale": f.pale }}
-          >
-            <div className="family-heading">
-              <h2>{f.name}</h2>
-              <p>{f.intro}</p>
-            </div>
-            <div className="type-grid">
-              {types
-                .filter((t) => t.family === key)
-                .map((t) => (
-                  <a
-                    href={`#/typer/${t.code}`}
-                    className="type-card"
-                    key={t.code}
-                  >
-                    <div className="type-art">
-                      <img
-                        src={`/illustrations/${t.code.toLowerCase()}.webp`}
-                        alt={`${t.name} (${t.code}) – illustreret personlighedstype`}
-                        width="300"
-                        height="300"
-                        loading={key === "analysts" ? "eager" : "lazy"}
-                      />
-                    </div>
-                    <div className="type-card-copy">
-                      <h3>{t.name}</h3>
-                      <TypeCode code={t.code} />
-                      <p>{t.description}</p>
-                      <span className="type-link">
-                        Mød {t.name.toLowerCase()} <ArrowRight size={17} />
-                      </span>
+          {Object.entries(families).map(([key, family]) => (
+            <button type="button" data-family={key} key={key} aria-pressed={filter === key}
+              onClick={() => show(key, view)}>
+              <span className="spg-symbol" />{family.name}
+            </button>
+          ))}
+        </div>
+        {Object.entries(families)
+          .filter(([key]) => filter === "all" || filter === key)
+          .map(([key, family]) => (
+            <section key={key} className="spg-family" data-family={key}>
+              <div className="spg-heading">
+                <h2>{family.name}</h2>
+                <p>{family.intro}</p>
+              </div>
+              <div className="spg-grid">
+                {types.filter(type => type.family === key).map(type => (
+                  <a key={type.code} className="spg-tile"
+                    href={view ? `#${galleryRoute}/${type.code}/${view}` : `#/typer/${type.code}`}>
+                    {view ? scene(type.code, view) : (
+                      <div className="spg-stage">
+                        <div className="spg-figure">
+                          <img src={`/illustrations/${type.code.toLowerCase()}.webp`}
+                            alt={`${type.name} (${type.code}) – illustreret personlighedstype`}
+                            width="300" height="300" loading={filter !== "all" || key === "analysts" ? "eager" : "lazy"} />
+                        </div>
+                      </div>
+                    )}
+                    <span className="spg-code">{type.code}</span>
+                    <div className="spg-copy">
+                      <div className="spg-name">
+                        <h3>{type.name}</h3>
+                        <ArrowRight size={18} aria-hidden="true" />
+                      </div>
+                      <p>{type.description}</p>
                     </div>
                   </a>
                 ))}
-            </div>
-          </section>
-        ))}
-      <section className="bottom-cta types-bottom-cta">
-        <FigureStrip size="sm" codes={["INTP", "ENFJ", "ISTJ"]} />
-        <Pill>FRA TYPE TIL TEAM</Pill>
-        <h2>
-          Forskellige styrker.
-          <br />
-          Et fælles projekt.
-        </h2>
-        <p>
-          Tag din profil med ind i gruppen, og tal om, hvordan I bedst bygger
-          noget sammen.
-        </p>
-        <div className="actions">
-          <a href="#/test" className="button">
-            Tag testen <ArrowRight size={18} />
-          </a>
-          <a href="#/grupper" className="button secondary">
-            Åbn gruppebyggeren <Users size={18} />
-          </a>
-        </div>
-      </section>
+              </div>
+            </section>
+          ))}
+        <section className="spg-next">
+          <h2>Hvordan arbejder I sammen?</h2>
+          <p>Se, hvad de forskellige typer gør i hverdagen, og tal om, hvilke styrker I har brug for i jeres næste projekt.</p>
+          <div>
+            <a className="spg-action" href="#/test">Tag testen <ArrowRight size={18} aria-hidden="true" /></a>
+            <a href={"#" + galleryRoute}>Se typerne i hverdagen <BookOpen size={18} aria-hidden="true" /></a>
+            <a href="#/grupper">Åbn gruppebyggeren <Users size={18} aria-hidden="true" /></a>
+          </div>
+        </section>
+      </div>
     </section>
   );
 }
@@ -1363,7 +1171,7 @@ function ResultAccount({ record, current, pending, saving, saveError, user, onSa
       <aside className="balanced-note result-account">
         <div role="status">
           <strong><CheckCheck size={18} /> {record.code} er gemt på din Mercantec-konto</strong>
-          <p>LUP henter kun profilkode, antal svar og dato. Du vælger selv teksten til dit CV.</p>
+          <p>Du kan se resultatet i LUP. Du vælger selv teksten til dit CV.</p>
         </div>
         <div className="actions">
           <a className="button display-cta" href={`${lupBase}/student/cv?samspil=1`} rel="noreferrer">Brug i Mit CV</a>
@@ -1449,7 +1257,7 @@ function Result({ record, onAdd, saved, reset, user, syncing, ...account }) {
     <section className="page result-page">
       <div className="result-topline">
         <Pill>
-          <CheckCheck size={15} /> {record === account.current || record === account.pending ? "DIN TEST ER GENNEMFØRT" : "GEMT RESULTAT"}
+          <CheckCheck size={15} /> {record === account.current || record === account.pending ? "Din test er gennemført" : "Gemt resultat"}
         </Pill>
         <span>{record.name}</span>
       </div>

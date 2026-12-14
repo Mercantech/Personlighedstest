@@ -43,6 +43,28 @@ async function mount() {
   return render(<App />);
 }
 
+test("forsiden lader eleven se alle 16 typer i en valgt situation og åbne den direkte", async () => {
+  const user = userEvent.setup();
+  await mount();
+  const stories = within(screen.getByRole("region", { name: "Typerne i aktion" }));
+  await user.click(stories.getByRole("button", { name: "Under pres" }));
+  const seen = new Set();
+  for (let group = 0; group < 4; group++) {
+    const cards = stories.getAllByRole("link").filter(a => a.hash.startsWith("#/typer/hverdag/"));
+    expect(cards.length).toBe(4);
+    for (const card of cards) {
+      expect(card.hash).toMatch(/\/3$/);
+      expect(card.querySelector("img").src).toMatch(/-3\.webp$/);
+      seen.add(card.hash);
+    }
+    await user.click(stories.getByRole("button", { name: "Næste fire typer" }));
+  }
+  expect(seen.size).toBe(16);
+  await user.click(stories.getAllByRole("link")[1]);
+  expect(await screen.findByRole("heading", { name: "Lyd på før koncerten" })).toBeTruthy();
+  expect(window.location.hash).toBe("#/typer/hverdag/ENFP/3");
+});
+
 test("eleven kan gennemføre kort test (30), se resultat, gemme og genindlæse", async () => {
   const user = userEvent.setup();
   window.history.replaceState({}, "", "/#/test");
