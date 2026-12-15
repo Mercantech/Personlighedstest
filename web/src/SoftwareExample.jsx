@@ -10,6 +10,8 @@ import {
   Eye,
   MessageCircle,
   PencilLine,
+  X,
+  ZoomIn,
 } from "lucide-react";
 import { families, types } from "./data.js";
 import { softwareBrief } from "./profile-content.js";
@@ -20,6 +22,72 @@ const portrait = (code) => `/illustrations/${code.toLowerCase()}.webp`;
 function palette(type) {
   const { ink, pale } = families[type.family];
   return { "--sw-ink": ink, "--sw-pale": pale };
+}
+
+function SoftwareScene({ type, step }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef(null);
+  const dialog = useRef(null);
+  const caption = useId();
+  const item = software[type.code];
+  const src = `/illustrations/software/${type.code.toLowerCase()}.webp`;
+  const label = `${type.name} (${type.code})`;
+
+  useEffect(() => {
+    if (open) dialog.current.showModal();
+  }, [open]);
+
+  function navigate(event) {
+    if (!step || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    step(event.key === "ArrowLeft" ? -1 : 1);
+  }
+
+  return (
+    <>
+      <button ref={trigger} type="button" className="sw-scene"
+        aria-haspopup="dialog" aria-label={`Forstør billede af ${label}`}
+        onClick={() => setOpen(true)}>
+        <img src={src} width="1200" height="800" alt={item.alt} />
+        <ZoomIn size={22} aria-hidden="true" />
+      </button>
+      {open && (
+        <dialog ref={dialog} className="sw-dialog" aria-labelledby={caption}
+          onKeyDown={navigate}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) dialog.current.close();
+          }}
+          onClose={() => {
+            setOpen(false);
+            trigger.current?.focus({ preventScroll: true });
+          }}>
+          <button type="button" className="sw-close" aria-label="Luk billede"
+            onClick={() => dialog.current.close()}>
+            <X size={22} aria-hidden="true" />
+          </button>
+          <img src={src} width="1200" height="800" alt={item.alt} />
+          <div className="sw-caption">
+            <div id={caption} aria-live="polite" aria-atomic="true">
+              <span className="sw-label">{label}</span>
+              <strong>{item.focus}</strong>
+            </div>
+            {step && (
+              <div className="sw-controls">
+                <button type="button" aria-label="Forrige billede" onClick={() => step(-1)}>
+                  <ChevronLeft size={20} aria-hidden="true" />
+                </button>
+                <span>{types.indexOf(type) + 1} af {types.length}</span>
+                <button type="button" aria-label="Næste billede" onClick={() => step(1)}>
+                  <ChevronRight size={20} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+        </dialog>
+      )}
+    </>
+  );
 }
 
 function CaseStudy({ item, inGuide = false }) {
@@ -58,18 +126,19 @@ export function SoftwareExample({ code, onPractice }) {
   return (
     <section className="sw-example" style={palette(type)} aria-label="Softwareudvikling">
       <div className="sw-preview">
+        <SoftwareScene type={type} />
         <div>
           <span className="sw-label">
             <Code2 size={20} aria-hidden="true" /> Softwareudvikling · {type.name} ({code})
           </span>
           <h2>{item.focus}</h2>
           <p>{item.reason}</p>
+          <button type="button" className="sw-action" aria-controls={id}
+            aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? "Skjul eksemplet" : "Se softwareeksempel"}
+            <ChevronDown size={18} aria-hidden="true" />
+          </button>
         </div>
-        <button type="button" className="sw-action" aria-controls={id}
-          aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? "Skjul eksemplet" : "Se softwareeksempel"}
-          <ChevronDown size={18} aria-hidden="true" />
-        </button>
       </div>
       <div id={id} hidden={!expanded}>
         <CaseStudy item={item} inGuide />
@@ -149,9 +218,9 @@ export function SoftwareExplorer() {
           </div>
         </div>
         <article className="sw-reader" style={palette(selected)}>
-          <header aria-live="polite" aria-atomic="true">
-            <img key={selected.code} src={portrait(selected.code)} alt="" width="184" height="184" />
-            <div>
+          <header>
+            <SoftwareScene type={selected} step={step} />
+            <div aria-live="polite" aria-atomic="true">
               <span className="sw-label">{selected.name} ({selected.code})</span>
               <h2>{item.focus}</h2>
             </div>

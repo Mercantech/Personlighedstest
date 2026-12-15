@@ -133,14 +133,56 @@ test("hver af de 16 figurer forklarer en opgave i samme app og har sin egen CV-t
   const cast = within(screen.getByRole("group", { name: "Vælg en profil" }));
   expect(cast.getAllByRole("button")).toHaveLength(16);
   expect(new Set(Object.values(software).map((item) => item.cv)).size).toBe(16);
-  for (const [code, item] of Object.entries(software)) {
+  expect(new Set(Object.values(software).map((item) => item.alt)).size).toBe(16);
+  for (const [code, { alt, ...item }] of Object.entries(software)) {
     const choice = cast.getByRole("button", { name: new RegExp(code) });
     fireEvent.click(choice);
     expect(choice.getAttribute("aria-pressed")).toBe("true");
     const reader = screen.getByRole("heading", { name: item.focus }).closest("article");
     for (const field of Object.values(item)) expect(reader.textContent).toContain(field);
+    expect(alt.length).toBeGreaterThan(30);
+    const scene = within(reader).getByRole("img", { name: alt });
+    expect(scene.getAttribute("src")).toBe(`/illustrations/software/${code.toLowerCase()}.webp`);
+    expect(reader.querySelectorAll("img")).toHaveLength(1);
   }
 }, 15000);
+
+test("forstørrede softwarebilleder følger profilvalget og bevarer tastaturfokus", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState({ softwareCode: "ESFP" }, "", "/#/software");
+  await mount();
+  const cast = within(screen.getByRole("group", { name: "Vælg en profil" }));
+  const trigger = screen.getByRole("button", { name: /Forstør billede af .*ESFP/ });
+  expect(document.querySelector("dialog")).toBeNull();
+  await user.click(trigger);
+  const dialog = screen.getByRole("dialog", { name: /ESFP/ });
+  const modal = within(dialog);
+  const next = modal.getByRole("button", { name: "Næste billede" });
+  const checkChoice = (code) => {
+    expect(modal.getByText(software[code].focus)).toBeTruthy();
+    expect(modal.getByRole("img", { name: software[code].alt }).getAttribute("src"))
+      .toBe(`/illustrations/software/${code.toLowerCase()}.webp`);
+    expect(cast.getByRole("button", { name: new RegExp(code), pressed: true })).toBeTruthy();
+    expect(window.history.state.softwareCode).toBe(code);
+  };
+  await user.click(next);
+  checkChoice("INTJ");
+  await user.keyboard("{ArrowLeft}");
+  checkChoice("ESFP");
+  expect(document.activeElement).toBe(next);
+  await user.keyboard("{ArrowRight}");
+  checkChoice("INTJ");
+  await user.click(modal.getByRole("button", { name: "Forrige billede" }));
+  checkChoice("ESFP");
+  await user.keyboard("{ArrowLeft}");
+  checkChoice("ESTP");
+  // jsdom mangler dialog.close(). Det samme close-event sendes ved Escape i browseren.
+  dialog.close = () => dialog.dispatchEvent(new Event("close"));
+  await user.click(modal.getByRole("button", { name: "Luk billede" }));
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  expect(screen.getByRole("img", { name: software.ESTP.alt })).toBeTruthy();
+});
 
 test("galleri viser alle 16 lokale figurer, filtrerer og åbner softwarebeskrivelser", async () => {
   const user = userEvent.setup();
@@ -161,6 +203,13 @@ test("galleri viser alle 16 lokale figurer, filtrerer og åbner softwarebeskrive
   ).toHaveLength(4);
   await user.click(screen.getByRole("link", { name: /Fortaler/ }));
   expect(await screen.findByRole("heading", { name: "Fortaler" })).toBeTruthy();
+  const example = screen.getByRole("button", { name: "Se softwareeksempel" });
+  expect(example.getAttribute("aria-expanded")).toBe("false");
+  await user.click(screen.getByRole("img", { name: software.INFJ.alt }));
+  const dialog = screen.getByRole("dialog", { name: /INFJ/ });
+  expect(within(dialog).queryByRole("button", { name: "Næste billede" })).toBeNull();
+  fireEvent(dialog, new Event("close"));
+  expect(example.getAttribute("aria-expanded")).toBe("false");
   await user.click(screen.getByRole("button", { name: "I softwareprojekter" }));
   expect(
     screen.getByRole("heading", { name: "Fra præference til praksis" }),
@@ -574,6 +623,7 @@ test("en ny test efter login bevares over gammel profil, fejl og ny gemning", as
   expect(selection.options).toHaveLength(17);
   await user.selectOptions(selection, "ISFP");
   expect(screen.getByRole("heading", { name: software.ISFP.focus })).toBeTruthy();
+  expect(screen.getByRole("img", { name: software.ISFP.alt })).toBeTruthy();
   expect(screen.getByText(/XXXX er gemt på din Mercantec-konto/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Brug i Mit CV" })).toBeTruthy();
 });
